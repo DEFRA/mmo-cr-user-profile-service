@@ -20,6 +20,16 @@ describe('#userRoleDataSource', () => {
       ).not.toThrow()
     })
 
+    test('Should accept an optional _comment on a user and not return it', () => {
+      const document = validateUserRoleAssignmentDocument({
+        ...validDocument,
+        users: [{ _comment: 'note', ...validDocument.users[0] }]
+      })
+
+      expect(document.users[0]).toEqual(validDocument.users[0])
+      expect(document.users[0]).not.toHaveProperty('_comment')
+    })
+
     test('Should throw when schemaVersion is missing', () => {
       const { schemaVersion, ...withoutSchemaVersion } = validDocument
 

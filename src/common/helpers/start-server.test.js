@@ -5,6 +5,7 @@ describe('#startServer', () => {
   let hapiServerSpy
   let startServerImport
   let createServerImport
+  let startedServer
 
   beforeAll(async () => {
     vi.stubEnv('PORT', '3098')
@@ -15,13 +16,16 @@ describe('#startServer', () => {
     hapiServerSpy = vi.spyOn(hapi, 'server')
   })
 
-  afterAll(() => {
+  afterAll(async () => {
+    // Let the MongoDB driver's background monitor settle before closing
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    await startedServer?.stop()
     vi.resetAllMocks()
   })
 
   describe('When server starts', () => {
     test('Should start up server as expected', async () => {
-      await startServerImport.startServer()
+      startedServer = await startServerImport.startServer()
 
       expect(createServerSpy).toHaveBeenCalled()
       expect(hapiServerSpy).toHaveBeenCalled()
