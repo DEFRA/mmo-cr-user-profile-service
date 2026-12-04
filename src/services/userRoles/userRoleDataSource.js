@@ -26,7 +26,7 @@ export function validateUserRoleAssignmentDocument(document) {
   return Object.freeze({
     ...value,
     users: Object.freeze(
-      value.users.map((user) =>
+      value.users.map(({ _comment, ...user }) =>
         Object.freeze({
           ...user,
           roles: Object.freeze([...user.roles])

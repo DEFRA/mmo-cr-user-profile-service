@@ -11,6 +11,7 @@ export const userRoleAssignmentSchema = Joi.object({
   users: Joi.array()
     .items(
       Joi.object({
+        _comment: Joi.string().optional(),
         entraObjectId: Joi.string().min(1).required(),
         roles: Joi.array().items(Joi.string().min(1)).unique().required()
       })

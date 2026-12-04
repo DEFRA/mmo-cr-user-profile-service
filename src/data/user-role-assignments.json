@@ -4,23 +4,38 @@
   "updatedAt": "2026-11-05T00:00:00Z",
   "users": [
     {
+      "_comment": "Juan",
       "entraObjectId": "77964ce1-f9f4-4616-9ef3-30436204747d",
       "roles": ["BM45--Owner", "PH1234--Skipper"]
     },
     {
+      "_comment": "Paul",
       "entraObjectId": "04095ff8-a8f3-4b4d-88d3-5b701d381efc",
       "roles": ["BM45--Owner", "PH1234--Skipper"]
     },
     {
+      "_comment": "Nusirat",
       "entraObjectId": "ce7a00d3-f806-45bb-aa28-0de3a7e57b76",
       "roles": ["PH1234--Owner", "BM45--Skipper"]
     },
     {
+      "_comment": "Sarath",
       "entraObjectId": "82c689be-eb6b-4027-a8cb-fa2499013b7f",
       "roles": ["PH1234--Owner", "BM45--Skipper"]
     },
     {
+      "_comment": "Nidhi",
       "entraObjectId": "68ae51ec-ec49-406f-a838-6c86f16f35c4",
+      "roles": ["PH1234--Owner", "BM45--Skipper"]
+    },
+    {
+      "_comment": "Randhir",
+      "entraObjectId": "d88a5aa2-0dd1-4a59-912f-b7db9024148d",
+      "roles": ["PH1234--Owner", "BM45--Skipper"]
+    },
+    {
+      "_comment": "Hema",
+      "entraObjectId": "d3747406-2fbe-4915-baa8-fd190f2af8c7",
       "roles": ["PH1234--Owner", "BM45--Skipper"]
     }
   ]
