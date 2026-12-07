@@ -26,10 +26,7 @@
     {
       "_comment": "Nidhi",
       "entraObjectId": "68ae51ec-ec49-406f-a838-6c86f16f35c4",
-      "roles": [
-        "PH1234--Owner",
-        "BM45--Skipper"
-      ]
+      "roles": ["PH1234--Owner", "BM45--Skipper"]
     },
     {
       "_comment": "Randhir",
