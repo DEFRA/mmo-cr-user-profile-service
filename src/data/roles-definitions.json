@@ -21,7 +21,8 @@
         {
           "capabilityId": "catch-record.update",
           "serviceId": "catch-recording"
-        }
+        },
+        { "capabilityId": "reference-data.read", "serviceId": "reference-data" }
       ]
     },
     {
@@ -34,7 +35,8 @@
           "capabilityId": "catch-record.amend",
           "serviceId": "catch-recording"
         },
-        { "capabilityId": "catch-record.read", "serviceId": "catch-recording" }
+        { "capabilityId": "catch-record.read", "serviceId": "catch-recording" },
+        { "capabilityId": "reference-data.read", "serviceId": "reference-data" }
       ]
     },
     {
@@ -43,7 +45,8 @@
       "description": "User permitted to view catch records",
       "enabled": true,
       "capabilities": [
-        { "capabilityId": "catch-record.read", "serviceId": "catch-recording" }
+        { "capabilityId": "catch-record.read", "serviceId": "catch-recording" },
+        { "capabilityId": "reference-data.read", "serviceId": "reference-data" }
       ]
     }
   ]
