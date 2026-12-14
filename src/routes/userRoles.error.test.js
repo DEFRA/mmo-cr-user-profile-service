@@ -1,3 +1,5 @@
+import { createEntraTestKit } from '#/test-utils/entraTestKit.js'
+
 import Boom from '@hapi/boom'
 
 vi.mock('#/services/userRoles/userRoleService.js', () => ({
@@ -8,8 +10,10 @@ vi.mock('#/services/userRoles/userRoleService.js', () => ({
 
 describe('#userRoles route (data failure)', () => {
   let server
+  let kit
 
   beforeAll(async () => {
+    kit = await createEntraTestKit()
     // Dynamic import needed due to config being updated by vitest-mongodb
     const { createServer } = await import('#/server.js')
 
@@ -25,6 +29,7 @@ describe('#userRoles route (data failure)', () => {
   test('Should return a safe 500 response when mock data cannot be loaded or validated', async () => {
     const { statusCode, result } = await server.inject({
       method: 'GET',
+      headers: { authorization: await kit.bearer('user') },
       url: '/users/77964ce1-f9f4-4616-9ef3-30436204747d/roles'
     })
 

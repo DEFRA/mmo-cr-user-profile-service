@@ -119,6 +119,110 @@ export const config = convict({
     default: null,
     env: 'HTTP_PROXY'
   },
+  entra: {
+    userIssuer: {
+      doc: 'External ID (end user) token issuer. Falls back to deprecated ENTRA_ISSUER',
+      format: String,
+      nullable: true,
+      default: null,
+      env: 'ENTRA_USER_ISSUER'
+    },
+    userAudience: {
+      doc: 'External ID access-token audience. Falls back to deprecated ENTRA_AUDIENCE',
+      format: String,
+      nullable: true,
+      default: null,
+      env: 'ENTRA_USER_AUDIENCE'
+    },
+    userOidcMetadataUrl: {
+      doc: 'External ID OIDC discovery URL. Falls back to deprecated ENTRA_OIDC_METADATA_URL',
+      format: String,
+      nullable: true,
+      default: null,
+      env: 'ENTRA_USER_OIDC_METADATA_URL'
+    },
+    deprecatedIssuer: {
+      doc: 'Deprecated fallback for ENTRA_USER_ISSUER (one release only)',
+      format: String,
+      nullable: true,
+      default: null,
+      env: 'ENTRA_ISSUER'
+    },
+    deprecatedAudience: {
+      doc: 'Deprecated fallback for ENTRA_USER_AUDIENCE (one release only)',
+      format: String,
+      nullable: true,
+      default: null,
+      env: 'ENTRA_AUDIENCE'
+    },
+    deprecatedOidcMetadataUrl: {
+      doc: 'Deprecated fallback for ENTRA_USER_OIDC_METADATA_URL (one release only)',
+      format: String,
+      nullable: true,
+      default: null,
+      env: 'ENTRA_OIDC_METADATA_URL'
+    },
+    staffIssuer: {
+      doc: 'Workforce Entra ID issuer. All three staff values must be set together; none disables staff access',
+      format: String,
+      nullable: true,
+      default: null,
+      env: 'ENTRA_STAFF_ISSUER'
+    },
+    staffAudience: {
+      doc: 'Workforce token audience accepted by this service',
+      format: String,
+      nullable: true,
+      default: null,
+      env: 'ENTRA_STAFF_AUDIENCE'
+    },
+    staffOidcMetadataUrl: {
+      doc: 'Workforce OIDC discovery URL',
+      format: String,
+      nullable: true,
+      default: null,
+      env: 'ENTRA_STAFF_OIDC_METADATA_URL'
+    },
+    allowedAlgorithms: {
+      doc: 'Comma-separated signing-algorithm allow-list shared by both tenants',
+      format: String,
+      default: 'RS256',
+      env: 'ENTRA_ALLOWED_ALGORITHMS'
+    },
+    userIdClaim: {
+      doc: 'Stable principal identifier claim for both tenants (for example oid). Authentication fails closed when unset',
+      format: String,
+      nullable: true,
+      default: null,
+      env: 'ENTRA_USER_ID_CLAIM'
+    },
+    requestTimeoutMs: {
+      doc: 'Metadata/JWKS request timeout in milliseconds',
+      format: 'nat',
+      default: 2000,
+      env: 'ENTRA_REQUEST_TIMEOUT_MS'
+    },
+    metadataRefreshIntervalSeconds: {
+      doc: 'Per-tenant metadata/JWKS refresh interval in seconds',
+      format: 'nat',
+      default: 3600,
+      env: 'ENTRA_METADATA_REFRESH_INTERVAL_SECONDS'
+    },
+    minimumRefreshIntervalSeconds: {
+      doc: 'Minimum per-tenant refresh interval in seconds',
+      format: 'nat',
+      default: 60,
+      env: 'ENTRA_MINIMUM_REFRESH_INTERVAL_SECONDS'
+    }
+  },
+  staff: {
+    initialServiceManagers: {
+      doc: 'JSON array of { email, displayName } provisioned as Service Managers at startup if absent',
+      format: String,
+      default: '[]',
+      env: 'INITIAL_SERVICE_MANAGERS'
+    }
+  },
   tracing: {
     header: {
       doc: 'CDP tracing header name',

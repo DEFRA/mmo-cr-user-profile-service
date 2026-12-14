@@ -2,6 +2,7 @@ import { health } from '#/routes/health.js'
 import { example } from '#/routes/example.js'
 import { identity } from '#/routes/identity.js'
 import { userRoles } from '#/routes/userRoles.js'
+import { staff } from '#/routes/staff.js'
 import { roleDefinitions } from '#/routes/roleDefinitions.js'
 
 export const router = {
@@ -9,7 +10,9 @@ export const router = {
     name: 'router',
     register: (server, _options) => {
       server.route(
-        [health, identity, userRoles, roleDefinitions].concat(example)
+        [health, identity, userRoles, roleDefinitions]
+          .concat(example)
+          .concat(staff)
       )
     }
   }
