@@ -223,6 +223,20 @@ export const config = convict({
       env: 'INITIAL_SERVICE_MANAGERS'
     }
   },
+  invitations: {
+    expiryDays: {
+      doc: 'Number of days an invitation token remains valid',
+      format: 'nat',
+      default: 7,
+      env: 'INVITATION_EXPIRY_DAYS'
+    },
+    notifier: {
+      doc: 'Invitation email provider. "none" fails closed (invitations are recorded as failed); "log" only logs that a send was requested and is for local development',
+      format: ['none', 'log'],
+      default: 'none',
+      env: 'INVITATION_NOTIFIER'
+    }
+  },
   tracing: {
     header: {
       doc: 'CDP tracing header name',

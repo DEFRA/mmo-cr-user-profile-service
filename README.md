@@ -176,6 +176,51 @@ operations append events (for example `STAFF_PROVISIONED`) to `audit-events`.
   `principalId`, `kind: "staff"`, `displayName`, `status` and `capabilities` (roles formatted
   `admin--<Role Name>`); deactivated staff get empty roles and capabilities.
 
+## Users (admin API)
+
+Staff-only (`kind: staff`) endpoints, capability-checked against locally stored roles:
+
+| Endpoint                   | Capability                                                   |
+| -------------------------- | ------------------------------------------------------------ |
+| `POST /v1/users`           | `users.manage` or `users.create`                             |
+| `GET /v1/users`            | `users.read`                                                 |
+| `GET /v1/users/{userId}`   | `users.read` (`ETag` carries `version`)                      |
+| `PATCH /v1/users/{userId}` | `users.manage`; requires `If-Match` (428 missing, 412 stale) |
+
+- Validation errors are 422 listing every field (`details: [{ field, code, message }]`); duplicate email (case-insensitive, including deactivated users) is 409 `ALREADY_IN_USE`.
+- `GET /v1/users` supports `s`, `status`, `assistedDigital`, `administration`, `ids` (max 100, ignores other filters), `notLinkedToVesselId`, `view=lookup`, `page`, `pageSize` (max 100, default 10) and `sort` (`fullName`, `createdAt`, `status`, `-` prefix). Deactivated users are excluded unless `s` is non-empty or `status=deactivated`.
+- Callers without `users.read-contact-details` never receive `email`, `telephone` or the invitation recipient (returned `null` with `contactDetailsRestricted: true`) and search by name only. Responses containing contact details are `Cache-Control: no-store`.
+- Deactivated users cannot be amended (409 `USER_DEACTIVATED`).
+- FDST "limited" amendment/deactivation is not defined in the PRD (R-4.5), so callers holding only `amend-limited` / `deactivate-limited` get 403 `ROLE_NOT_PERMITTED` until the permitted fields and conditions are agreed.
+- User numbers come from an atomic counter (`counters` collection). Search uses an escaped, bounded `contains` match over normalised name, email and telephone fields; revisit with a text/n-gram index if volumes require it.
+
+### User lifecycle and invitations
+
+| Endpoint                                     | Capability / caller                                         |
+| -------------------------------------------- | ----------------------------------------------------------- |
+| `POST /v1/users/{userId}/deactivation`       | `users.deactivate` (`deactivate-limited` alone gets 403)    |
+| `POST /v1/users/{userId}/reactivation`       | `users.deactivate`; restores the previous status            |
+| `POST /v1/users/{userId}/invitations`        | `users.manage`; resends, superseding any pending invitation |
+| `POST /v1/users/{userId}/invitations/revoke` | `users.manage`; idempotent                                  |
+| `POST /v1/invitations/accept`                | End-user (`kind: user`) token; body `{ "token": "..." }`    |
+
+- Creating a user with an email issues an invitation. Only the SHA-256 hash of the token is stored (`invitations` collection); see ADR 0002.
+- Acceptance links the token's subject to the user (409 `IDENTITY_ALREADY_LINKED` if already used); unknown token 404, used/revoked/superseded 410 `INVITATION_NOT_USABLE`, past expiry 410 `INVITATION_EXPIRED`.
+- A send failure never fails the request: the invitation is recorded `failed` and the account status is unchanged.
+- Config: `INVITATION_EXPIRY_DAYS` (default 7) and `INVITATION_NOTIFIER` (`none` fails closed, recording `failed`; `log` logs a generic line only). No email provider is integrated yet.
+
+## Vessel links
+
+| Endpoint                           | Capability                                                             |
+| ---------------------------------- | ---------------------------------------------------------------------- |
+| `POST /v1/vessel-links`            | `vessel-links.manage`, or `manage-skipper` for `Skipper (Master)` only |
+| `GET /v1/vessel-links`             | `users.read`; requires `userId` or `vesselId`; sorted by `linkedAt`    |
+| `DELETE /v1/vessel-links/{linkId}` | Same rules as create; hard delete, history kept in the audit log       |
+
+- Body `{ userId, vesselId, role }`, role `Owner (Nominee)` or `Skipper (Master)`; one link per user and vessel (409 `LINK_ALREADY_EXISTS`); unknown vessel 422 `UNKNOWN_VESSEL`; inactive 422 `VESSEL_INACTIVE`; deactivated user 409 `USER_DEACTIVATED`; a restricted caller gets 403 `ROLE_NOT_PERMITTED`.
+- Links appear immediately in the existing `GET /users/{id}/roles` lookup as `<vesselId>--Owner|Skipper` plus `vesselLinks`; deactivated users get none. Removing a link never touches catch records.
+- Vessels are validated through an injectable Reference Data client (`server.app.referenceDataClient`). The HTTP contract and credential are not yet approved, so the default fails closed with 503 `REFERENCE_DATA_UNAVAILABLE` and links cannot be created in a live environment until an adapter is provided.
+
 ## Development helpers
 
 ### MongoDB Locks

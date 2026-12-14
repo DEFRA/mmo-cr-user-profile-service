@@ -9,7 +9,7 @@ const collectionName = 'audit-events'
  */
 export async function recordAuditEvent(
   db,
-  { action, recordType, recordId, performedBy, subject = null }
+  { action, recordType, recordId, performedBy, subject = null, details = null }
 ) {
   await db.collection(collectionName).insertOne({
     eventId: randomUUID(),
@@ -18,6 +18,7 @@ export async function recordAuditEvent(
     recordType,
     recordId,
     performedBy,
-    subject
+    subject,
+    details
   })
 }
