@@ -240,6 +240,18 @@ Staff-only (`kind: staff`) endpoints, capability-checked against locally stored 
 
 The application's database user must only have `insert` and `find` on `audit-events` (and `createIndex`/`collMod` at deploy time only). A restricted role example is in `compose/mongo/20-audit-role.js`; production grants are managed by the platform team and must be verified before go-live (PRD AC-8.3).
 
+## Notes
+
+| Endpoint         | Capability                                                                                   |
+| ---------------- | -------------------------------------------------------------------------------------------- |
+| `GET /v1/notes`  | `notes.read` (plus `users.read` for `subjectType=user`); newest first, default `pageSize` 50 |
+| `POST /v1/notes` | `notes.write`; optional `Idempotency-Key` header                                             |
+
+- Query/body: `subjectType` (`user` or `vessel`), `subjectId`, and for POST `text` (trimmed, 1-2,000 characters, plain text stored inert; consumers must output-encode). Empty gives 422 `{ field: "text", code: "REQUIRED", message: "Enter a note" }`.
+- Notes are immutable (no edit/delete) and allowed on deactivated users. Vessels are validated through the Reference Data port (422 `UNKNOWN_VESSEL`); unknown users are 404.
+- `Idempotency-Key` is scoped to the author: a repeat of the same request returns the original note (`200`, no new note or audit event); reuse with a different request is 409 `IDEMPOTENCY_KEY_REUSED`.
+- Each note emits `NOTE_ADDED` (the audit event carries the note id, never the text). Trip notes belong to the Catch Recording Service.
+
 ## Development helpers
 
 ### MongoDB Locks

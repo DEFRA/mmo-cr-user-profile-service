@@ -63,7 +63,7 @@ function assertMayManage(capabilities, role, { manage, manageSkipper }) {
   )
 }
 
-async function resolveVessel(client, vesselId) {
+export async function resolveVessel(client, vesselId) {
   let vessel
   try {
     vessel = await client.getVessel(vesselId)

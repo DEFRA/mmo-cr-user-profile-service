@@ -13,6 +13,7 @@ import {
 import { createInvitationIndexes } from '#/services/invitations/invitationService.js'
 import { createVesselLinkIndexes } from '#/services/vesselLinks/vesselLinkService.js'
 import { createAuditIndexes } from '#/services/audit/auditService.js'
+import { createNoteIndexes } from '#/services/notes/noteService.js'
 import { createUserIndexes } from '#/services/users/userService.js'
 
 export const mongoDb = {
@@ -66,6 +67,7 @@ async function createIndexes(db) {
   await createInvitationIndexes(db)
   await createVesselLinkIndexes(db)
   await createAuditIndexes(db)
+  await createNoteIndexes(db)
 
   // Example of how to create a mongodb index. Remove as required
   await db.collection('example-data').createIndex({ id: 1 })
