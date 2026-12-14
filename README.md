@@ -221,6 +221,50 @@ Staff-only (`kind: staff`) endpoints, capability-checked against locally stored 
 - Links appear immediately in the existing `GET /users/{id}/roles` lookup as `<vesselId>--Owner|Skipper` plus `vesselLinks`; deactivated users get none. Removing a link never touches catch records.
 - Vessels are validated through an injectable Reference Data client (`server.app.referenceDataClient`). The HTTP contract and credential are not yet approved, so the default fails closed with 503 `REFERENCE_DATA_UNAVAILABLE` and links cannot be created in a live environment until an adapter is provided.
 
+## Audit log and history
+
+| Endpoint                             | Caller / capability                                   |
+| ------------------------------------ | ----------------------------------------------------- |
+| `POST /v1/audit-events`              | Service credential only (`user-profile.audit.write`)  |
+| `GET /v1/audit-events`               | Staff `user-profile.audit.read`                       |
+| `GET /v1/users/{userId}/history`     | Staff `users.read` (default page size 10)             |
+| `GET /v1/vessels/{vesselId}/history` | Staff `user-profile.audit.read` (default page size 5) |
+
+- **Service credentials** are Entra client-credentials (app-only) tokens from the staff tenant whose application id (`azp`/`appid`) is listed in `ENTRA_SERVICE_ALLOWED_APP_IDS` (comma-separated). They are classified `kind: service`, never inherit staff capabilities, and cannot call staff routes. Empty disables service access.
+- Ingestion accepts one event or `{ "events": [...] }` (max 500). Responses are `202` (all accepted, including duplicates) or `207` with per-event `results` (`accepted`, `duplicate`, `rejected` with `INVALID_EVENT` or `OCCURRED_AT_IN_FUTURE`). Events are idempotent on `eventId` (unique index, upsert with `$setOnInsert`); `subjectUser` is enriched with `userNumber` and `displayName` from the user store. `details` is limited to 4 KB and rejected if keys look like contact details or secrets.
+- Query: `s`, `from`/`to` (`YYYY-MM-DD`, whole days in Europe/London, inclusive; malformed gives 400 `INVALID_DATE`), `performedBy`, repeatable `recordType` (`user`, `vessel`, `trip`; `service` events only when unfiltered), `page`, `pageSize` (default 10, max 100). Sorted by `occurredAt` descending then ingestion order. `s` is an escaped, case-insensitive `contains` scan; revisit with a search index if volumes need it.
+- Events are append-only: the API exposes no update or delete. This service writes its own events in the central schema after the business change; a failed audit write fails the operation. See ADR 0003 for the transactionality caveat.
+- `AUDIT_RETENTION_YEARS` (default 7, to be confirmed) is informational; the application never deletes events.
+
+### Operations: database role
+
+The application's database user must only have `insert` and `find` on `audit-events` (and `createIndex`/`collMod` at deploy time only). A restricted role example is in `compose/mongo/20-audit-role.js`; production grants are managed by the platform team and must be verified before go-live (PRD AC-8.3).
+
+## Notes
+
+| Endpoint         | Capability                                                                                   |
+| ---------------- | -------------------------------------------------------------------------------------------- |
+| `GET /v1/notes`  | `notes.read` (plus `users.read` for `subjectType=user`); newest first, default `pageSize` 50 |
+| `POST /v1/notes` | `notes.write`; optional `Idempotency-Key` header                                             |
+
+- Query/body: `subjectType` (`user` or `vessel`), `subjectId`, and for POST `text` (trimmed, 1-2,000 characters, plain text stored inert; consumers must output-encode). Empty gives 422 `{ field: "text", code: "REQUIRED", message: "Enter a note" }`.
+- Notes are immutable (no edit/delete) and allowed on deactivated users. Vessels are validated through the Reference Data port (422 `UNKNOWN_VESSEL`); unknown users are 404.
+- `Idempotency-Key` is scoped to the author: a repeat of the same request returns the original note (`200`, no new note or audit event); reuse with a different request is 409 `IDEMPOTENCY_KEY_REUSED`.
+- Each note emits `NOTE_ADDED` (the audit event carries the note id, never the text). Trip notes belong to the Catch Recording Service.
+
+## Service notice
+
+A single global message shown on the public service pages.
+
+| Endpoint                       | Access                                                                                                                                        |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /v1/service-notice`       | Anonymous. `{ message, updatedAt }` (both `null` when none). `Cache-Control: public, max-age=60` and an `ETag`; `If-None-Match` returns `304` |
+| `GET /v1/service-notice/admin` | `service-notice.write`; adds `updatedBy { displayName, role }`                                                                                |
+| `PUT /v1/service-notice`       | `service-notice.write`; `{ message }` trimmed, 1-500 characters (422 `REQUIRED` / `TOO_LONG`)                                                 |
+| `DELETE /v1/service-notice`    | `service-notice.write`; clears the message (204)                                                                                              |
+
+Only the Service Manager role holds `service-notice.write`. Messages are plain text; consumers must output-encode. Updates and clears are audited (`SERVICE_NOTICE_UPDATED`, `SERVICE_NOTICE_CLEARED`, record type `service`).
+
 ## Development helpers
 
 ### MongoDB Locks

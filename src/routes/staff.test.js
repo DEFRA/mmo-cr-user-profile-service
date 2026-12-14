@@ -169,12 +169,14 @@ describe('#staff routes', () => {
       })
       expect(response.headers.location).toBe(`/v1/staff/${response.result.id}`)
 
-      const event = await server.db
-        .collection('audit-events')
-        .findOne({ action: 'STAFF_PROVISIONED', recordId: response.result.id })
-      expect(event.performedBy).toMatchObject({
+      const event = await server.db.collection('audit-events').findOne({
+        'action.code': 'STAFF_PROVISIONED',
+        'recordReference.id': response.result.id
+      })
+      expect(event.actor).toMatchObject({
+        kind: 'staff',
         displayName: 'Mary Manager',
-        roles: ['Service Manager']
+        role: 'Service Manager'
       })
       expect(JSON.stringify(event)).not.toContain('new.person@example.org')
     })
@@ -265,8 +267,8 @@ describe('#staff routes', () => {
       expect(result.roleKeys).toEqual(['fdst', 'compliance'])
       expect(
         await server.db.collection('audit-events').countDocuments({
-          action: 'STAFF_ROLE_CHANGED',
-          recordId: created.id
+          'action.code': 'STAFF_ROLE_CHANGED',
+          'recordReference.id': created.id
         })
       ).toBe(1)
     })

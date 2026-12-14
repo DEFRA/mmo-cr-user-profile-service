@@ -126,8 +126,8 @@ describe('#user lifecycle and invitations', () => {
       expect(result.invitation.status).toBe('failed')
       expect(
         await server.db.collection('audit-events').countDocuments({
-          action: 'USER_INVITATION_FAILED',
-          recordId: result.id
+          'action.code': 'USER_INVITATION_FAILED',
+          'recordReference.id': result.id
         })
       ).toBe(1)
     })
@@ -270,8 +270,8 @@ describe('#user lifecycle and invitations', () => {
       expect(second.statusCode).toBe(200)
       expect(
         await server.db.collection('audit-events').countDocuments({
-          action: 'USER_INVITATION_REVOKED',
-          recordId: result.id
+          'action.code': 'USER_INVITATION_REVOKED',
+          'recordReference.id': result.id
         })
       ).toBe(1)
       expect((await accept(token)).statusCode).toBe(410)
@@ -322,9 +322,10 @@ describe('#user lifecycle and invitations', () => {
       expect(second.statusCode).toBe(200)
       expect(second.result.version).toBe(first.result.version)
       expect(
-        await server.db
-          .collection('audit-events')
-          .countDocuments({ action: 'USER_DEACTIVATED', recordId: result.id })
+        await server.db.collection('audit-events').countDocuments({
+          'action.code': 'USER_DEACTIVATED',
+          'recordReference.id': result.id
+        })
       ).toBe(1)
       expect(list.result.items.map((u) => u.id)).not.toContain(result.id)
       expect((await accept(token)).statusCode).toBe(410)

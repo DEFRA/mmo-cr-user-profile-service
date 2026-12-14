@@ -91,9 +91,10 @@ describe('#vessel links', () => {
       { userId: user.id, vesselId: 'v-1', role: owner },
       'manager'
     )
-    const event = await server.db
-      .collection('audit-events')
-      .findOne({ action: 'VESSEL_ADDED_TO_USER', recordId: result.id })
+    const event = await server.db.collection('audit-events').findOne({
+      'action.code': 'VESSEL_ADDED_TO_USER',
+      'recordReference.id': user.id
+    })
 
     expect(statusCode).toBe(201)
     expect(result).toMatchObject({
@@ -102,7 +103,8 @@ describe('#vessel links', () => {
       role: owner,
       vesselSnapshot: { name: 'Sea Star', pln: 'PZ1', rss: 'A1' }
     })
-    expect(event.subject).toEqual({ userId: user.id, vesselId: 'v-1' })
+    expect(event.subjectUser).toMatchObject({ id: user.id })
+    expect(event.vessel).toEqual({ id: 'v-1', pln: 'PZ1', name: 'Sea Star' })
   })
 
   test('Should reject a duplicate user-vessel pair with 409 (AC-4.1)', async () => {
@@ -226,14 +228,17 @@ describe('#vessel links', () => {
       as: 'fdst'
     })
     const missing = await call('DELETE', `/v1/vessel-links/${skipperLink.id}`)
-    const event = await server.db
-      .collection('audit-events')
-      .findOne({ action: 'VESSEL_REMOVED_FROM_USER', recordId: skipperLink.id })
+    const event = await server.db.collection('audit-events').findOne({
+      'action.code': 'VESSEL_REMOVED_FROM_USER',
+      'recordReference.id': user.id,
+      'vessel.id': 'v-2'
+    })
 
     expect(denied.statusCode).toBe(403)
     expect(removed.statusCode).toBe(204)
     expect(missing.statusCode).toBe(404)
-    expect(event.subject).toEqual({ userId: user.id, vesselId: 'v-2' })
+    expect(event.subjectUser.id).toBe(user.id)
+    expect(event.vessel.id).toBe('v-2')
   })
 
   test('Should surface links in the role lookup, and drop them on deactivation or removal (AC-4.4)', async () => {
