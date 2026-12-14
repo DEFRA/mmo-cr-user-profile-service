@@ -1,4 +1,5 @@
 import { apiError } from '#/common/helpers/api-error.js'
+import { HTTP_FORBIDDEN } from '#/common/constants/http-status.js'
 import { resolveStaffPrincipal } from '#/services/staff/staffService.js'
 
 /**
@@ -13,7 +14,7 @@ export function requireStaffCapability(capability = null) {
       const { kind, subjectId, email } = request.auth.credentials
 
       if (kind !== 'staff') {
-        throw apiError(403, 'FORBIDDEN', 'Staff access is required')
+        throw apiError(HTTP_FORBIDDEN, 'FORBIDDEN', 'Staff access is required')
       }
 
       const staff = await resolveStaffPrincipal(request.db, {
@@ -24,7 +25,7 @@ export function requireStaffCapability(capability = null) {
       // No capability means any provisioned, active staff member
       if (capability && !staff.capabilities.includes(capability)) {
         throw apiError(
-          403,
+          HTTP_FORBIDDEN,
           'INSUFFICIENT_CAPABILITY',
           'The staff member does not have the required capability'
         )

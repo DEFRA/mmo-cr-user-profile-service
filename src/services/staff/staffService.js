@@ -1,6 +1,13 @@
 import { randomUUID } from 'node:crypto'
 
 import { apiError } from '#/common/helpers/api-error.js'
+import {
+  HTTP_CONFLICT,
+  HTTP_FORBIDDEN,
+  HTTP_NOT_FOUND,
+  HTTP_UNPROCESSABLE,
+  MONGO_DUPLICATE_KEY
+} from '#/common/constants/http-status.js'
 import { recordAuditEvent } from '#/services/audit/auditWriter.js'
 import {
   findAdminRolesByKeys,
@@ -48,9 +55,12 @@ export const toActorSnapshot = (staff) => ({
 })
 
 function validationError(code, message) {
-  return apiError(422, 'VALIDATION_FAILED', 'The request is not valid', [
-    { field: 'roleKeys', code, message }
-  ])
+  return apiError(
+    HTTP_UNPROCESSABLE,
+    'VALIDATION_FAILED',
+    'The request is not valid',
+    [{ field: 'roleKeys', code, message }]
+  )
 }
 
 async function assertRoleKeysAreValid(db, roleKeys) {
@@ -71,7 +81,7 @@ async function getRequiredStaff(db, id) {
     .findOne({ id }, { projection })
 
   if (!staff) {
-    throw apiError(404, 'STAFF_NOT_FOUND', 'Staff member not found')
+    throw apiError(HTTP_NOT_FOUND, 'STAFF_NOT_FOUND', 'Staff member not found')
   }
 
   return staff
@@ -98,7 +108,7 @@ export async function resolveStaffPrincipal(db, { subjectId, email }) {
         { returnDocument: 'after', projection }
       )
     } catch (error) {
-      if (error.code !== 11000) {
+      if (error.code !== MONGO_DUPLICATE_KEY) {
         throw error
       }
     }
@@ -106,7 +116,7 @@ export async function resolveStaffPrincipal(db, { subjectId, email }) {
 
   if (!staff) {
     throw apiError(
-      403,
+      HTTP_FORBIDDEN,
       'STAFF_NOT_PROVISIONED',
       'The signed-in user is not provisioned as staff'
     )
@@ -114,7 +124,7 @@ export async function resolveStaffPrincipal(db, { subjectId, email }) {
 
   if (staff.status !== 'active') {
     throw apiError(
-      403,
+      HTTP_FORBIDDEN,
       'STAFF_DEACTIVATED',
       'The staff account has been deactivated'
     )
@@ -154,9 +164,9 @@ export async function createStaff(
   try {
     await db.collection(collectionName).insertOne({ ...staff })
   } catch (error) {
-    if (error.code === 11000) {
+    if (error.code === MONGO_DUPLICATE_KEY) {
       throw apiError(
-        409,
+        HTTP_CONFLICT,
         'ALREADY_IN_USE',
         'This email address is already registered',
         [{ field: 'email', code: 'ALREADY_IN_USE', message: 'Already in use' }]
@@ -202,7 +212,7 @@ export const getStaff = getRequiredStaff
 function assertNotSelf(actor, id) {
   if (actor.id === id) {
     throw apiError(
-      409,
+      HTTP_CONFLICT,
       'SELF_CHANGE_NOT_ALLOWED',
       'Staff cannot change their own roles or deactivate themselves'
     )
@@ -247,7 +257,11 @@ async function changeStatus(db, id, actor, { from, to, action }) {
 
   if (!updated) {
     await getRequiredStaff(db, id)
-    throw apiError(409, 'INVALID_STATE', `Staff member is not ${from}`)
+    throw apiError(
+      HTTP_CONFLICT,
+      'INVALID_STATE',
+      `Staff member is not ${from}`
+    )
   }
 
   await recordAuditEvent(db, {
@@ -286,7 +300,7 @@ export async function seedInitialServiceManagers(db, rawConfig) {
     throw new TypeError('INITIAL_SERVICE_MANAGERS must be a JSON array')
   }
 
-  for (const entry of entries) {
+  entries.forEach((entry) => {
     if (
       typeof entry?.email !== 'string' ||
       typeof entry?.displayName !== 'string'
@@ -295,19 +309,23 @@ export async function seedInitialServiceManagers(db, rawConfig) {
         'INITIAL_SERVICE_MANAGERS entries need email and displayName'
       )
     }
+  })
 
-    const exists = await db
-      .collection(collectionName)
-      .countDocuments({ email: normaliseEmail(entry.email) }, { limit: 1 })
+  await Promise.all(
+    entries.map(async (entry) => {
+      const exists = await db
+        .collection(collectionName)
+        .countDocuments({ email: normaliseEmail(entry.email) }, { limit: 1 })
 
-    if (!exists) {
-      await createStaff(
-        db,
-        { ...entry, roleKeys: ['service-manager'] },
-        systemActor
-      )
-    }
-  }
+      if (!exists) {
+        await createStaff(
+          db,
+          { ...entry, roleKeys: ['service-manager'] },
+          systemActor
+        )
+      }
+    })
+  )
 }
 
 /**

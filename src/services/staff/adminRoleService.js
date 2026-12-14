@@ -38,6 +38,8 @@ export function findAdminRolesByKeys(db, keys) {
     .toArray()
 }
 
+export const byText = (a, b) => a.localeCompare(b)
+
 export function unionCapabilities(roles) {
-  return [...new Set(roles.flatMap((role) => role.capabilities))].sort()
+  return [...new Set(roles.flatMap((role) => role.capabilities))].sort(byText)
 }

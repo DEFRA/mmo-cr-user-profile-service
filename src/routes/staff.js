@@ -2,6 +2,7 @@ import Joi from 'joi'
 
 import { authStrategy } from '#/plugins/auth.js'
 import { v1FailAction } from '#/common/helpers/api-error.js'
+import { HTTP_CREATED } from '#/common/constants/http-status.js'
 import { listAdminRoles } from '#/services/staff/adminRoleService.js'
 import { requireStaffCapability } from '#/services/staff/staffAuthorisation.js'
 import {
@@ -15,12 +16,18 @@ import {
   toStaffRepresentation
 } from '#/services/staff/staffService.js'
 
+const MAX_EMAIL_LENGTH = 254
+const MAX_NAME_LENGTH = 200
+const MAX_ROLES = 20
+const MAX_PAGE_SIZE = 100
+const DEFAULT_PAGE_SIZE = 20
+
 const manageCapability = 'user-profile.staff.manage'
 
 const roleKeys = Joi.array()
   .items(Joi.string().trim().min(1).max(100))
   .min(1)
-  .max(20)
+  .max(MAX_ROLES)
   .required()
 const idParams = Joi.object({ id: Joi.string().guid().required() })
 
@@ -71,8 +78,8 @@ export const staff = [
     path: '/v1/staff',
     options: protectedRoute(manageCapability, {
       payload: Joi.object({
-        email: Joi.string().trim().email().max(254).required(),
-        displayName: Joi.string().trim().min(1).max(200).required(),
+        email: Joi.string().trim().email().max(MAX_EMAIL_LENGTH).required(),
+        displayName: Joi.string().trim().min(1).max(MAX_NAME_LENGTH).required(),
         roleKeys
       })
     }),
@@ -82,7 +89,7 @@ export const staff = [
 
       return h
         .response(toStaffRepresentation(created))
-        .code(201)
+        .code(HTTP_CREATED)
         .header('Location', `/v1/staff/${created.id}`)
     }
   },
@@ -92,7 +99,11 @@ export const staff = [
     options: protectedRoute(manageCapability, {
       query: Joi.object({
         page: Joi.number().integer().min(1).default(1),
-        pageSize: Joi.number().integer().min(1).max(100).default(20)
+        pageSize: Joi.number()
+          .integer()
+          .min(1)
+          .max(MAX_PAGE_SIZE)
+          .default(DEFAULT_PAGE_SIZE)
       })
     }),
     handler: async (request) => {

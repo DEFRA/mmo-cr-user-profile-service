@@ -1,3 +1,5 @@
+const tenantSettingCount = 3
+
 const nonEmpty = (value) =>
   typeof value === 'string' && value.trim() !== '' ? value.trim() : null
 
@@ -35,7 +37,7 @@ function resolveStaffTenant(entra) {
     return null
   }
 
-  if (configured !== 3) {
+  if (configured !== tenantSettingCount) {
     throw new Error(
       'Staff Entra configuration is partial: ENTRA_STAFF_ISSUER, ENTRA_STAFF_AUDIENCE and ENTRA_STAFF_OIDC_METADATA_URL must be set together'
     )
@@ -57,7 +59,7 @@ export function resolveEntraConfig(entra) {
   const user = resolveUserTenant(entra)
   const staff = resolveStaffTenant(entra)
 
-  if (user && staff && user.issuer === staff.issuer) {
+  if (user?.issuer && user.issuer === staff?.issuer) {
     throw new Error('User and staff tenants must not share the same issuer')
   }
 

@@ -1,4 +1,5 @@
 import Boom from '@hapi/boom'
+import { HTTP_UNPROCESSABLE } from '#/common/constants/http-status.js'
 
 /**
  * Builds a Boom error whose payload follows the /v1 error envelope:
@@ -30,5 +31,10 @@ export function v1FailAction(_request, _h, error) {
     }
   })
 
-  throw apiError(422, 'VALIDATION_FAILED', 'The request is not valid', details)
+  throw apiError(
+    HTTP_UNPROCESSABLE,
+    'VALIDATION_FAILED',
+    'The request is not valid',
+    details
+  )
 }
