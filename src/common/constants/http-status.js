@@ -8,6 +8,7 @@ export const HTTP_UNPROCESSABLE = 422
 export const HTTP_CREATED = 201
 export const HTTP_NO_CONTENT = 204
 export const MONGO_DUPLICATE_KEY = 11000
+export const HTTP_SERVICE_UNAVAILABLE = 503
 export const HTTP_GONE = 410
 export const HTTP_PRECONDITION_FAILED = 412
 export const HTTP_PRECONDITION_REQUIRED = 428

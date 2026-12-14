@@ -106,6 +106,16 @@ describe('#audit events and history', () => {
       ).toBe(1)
     })
 
+    test('Should accept a batch of 500 events within 2 seconds (PRD §9)', async () => {
+      const events = Array.from({ length: 500 }, () => event())
+      const started = performance.now()
+      const res = await ingest({ events })
+      const elapsed = performance.now() - started
+
+      expect(res.statusCode).toBe(202)
+      expect(elapsed).toBeLessThan(2000)
+    })
+
     test('Should only accept allow-listed service credentials (AC-8.4)', async () => {
       const payload = event()
       const results = await Promise.all([

@@ -265,6 +265,22 @@ A single global message shown on the public service pages.
 
 Only the Service Manager role holds `service-notice.write`. Messages are plain text; consumers must output-encode. Updates and clears are audited (`SERVICE_NOTICE_UPDATED`, `SERVICE_NOTICE_CLEARED`, record type `service`).
 
+## Assisted access
+
+Helpline and operations staff open the Catch Recording client as a user for a limited time (PRD U-10).
+
+| Endpoint                                  | Access                                                                                                                                                                               |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `POST /v1/users/{userId}/assisted-access` | `assisted-access.create`; `201 { grantId, expiresAt, user, launchUrl }`; `409 USER_DEACTIVATED`; `503` if no launch URL is configured                                                |
+| `GET /v1/assisted-access/{grantId}`       | Service credential only (allow-listed app). `{ grantId, status: active\|expired\|revoked, staff, user, expiresAt }`; cacheable until `expiresAt` or 60 s, `no-store` when not active |
+| `DELETE /v1/assisted-access/{grantId}`    | The staff member who created the grant, or a Service Manager; `204`, idempotent                                                                                                      |
+
+- A staff member holds one active grant per user; a new request revokes the previous one (concurrent requests leave one active grant, the loser gets `409 ASSISTED_ACCESS_CONFLICT`).
+- A grant only identifies the staff member and the user. It carries no capabilities and never confers staff capabilities on the user; a deactivated user's grants are reported as `revoked`.
+- `ASSISTED_ACCESS_STARTED` / `ASSISTED_ACCESS_ENDED` are audited against the user record with the staff member as actor.
+- Configuration: `ASSISTED_ACCESS_LAUNCH_URL` (Catch Recording client address; `grantId` is added as a query parameter) and `ASSISTED_ACCESS_LIFETIME_MINUTES` (default 60, maximum 240). Grants are kept for 30 days after expiry (TTL index).
+- The grant-validation contract is taken from the PRD; the Catch Recording Service must be updated to call `GET /v1/assisted-access/{grantId}` with its service credential.
+
 ## Development helpers
 
 ### MongoDB Locks

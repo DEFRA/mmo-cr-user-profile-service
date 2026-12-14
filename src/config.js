@@ -8,6 +8,7 @@ convict.addFormats(convictFormatWithValidator)
 
 const isProduction = process.env.NODE_ENV === 'production'
 const isTest = process.env.NODE_ENV === 'test'
+const MAX_ASSISTED_LIFETIME_MINUTES = 240
 
 export const config = convict({
   serviceVersion: {
@@ -227,6 +228,30 @@ export const config = convict({
       format: 'nat',
       default: 7,
       env: 'AUDIT_RETENTION_YEARS'
+    }
+  },
+  assistedAccess: {
+    launchUrl: {
+      doc: 'Catch Recording client address opened for assisted access; the grant id is added as the grantId query parameter. Assisted access fails closed (503) when unset',
+      format: String,
+      default: '',
+      env: 'ASSISTED_ACCESS_LAUNCH_URL'
+    },
+    lifetimeMinutes: {
+      doc: 'Assisted-access grant lifetime in minutes (1 to 240; the PRD maximum is four hours)',
+      format: (value) => {
+        if (
+          !Number.isInteger(value) ||
+          value < 1 ||
+          value > MAX_ASSISTED_LIFETIME_MINUTES
+        ) {
+          throw new TypeError(
+            `must be an integer from 1 to ${MAX_ASSISTED_LIFETIME_MINUTES}`
+          )
+        }
+      },
+      default: 60,
+      env: 'ASSISTED_ACCESS_LIFETIME_MINUTES'
     }
   },
   staff: {

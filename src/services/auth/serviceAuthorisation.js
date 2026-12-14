@@ -2,7 +2,8 @@ import { apiError } from '#/common/helpers/api-error.js'
 import { HTTP_FORBIDDEN } from '#/common/constants/http-status.js'
 
 export const serviceCapabilities = {
-  auditWrite: 'user-profile.audit.write'
+  auditWrite: 'user-profile.audit.write',
+  assistedAccessRead: 'user-profile.assisted-access.read'
 }
 
 // Every allow-listed service app holds the service-only capabilities
