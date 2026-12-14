@@ -181,12 +181,10 @@ describe('#notes', () => {
     const count = await server.db
       .collection('notes')
       .countDocuments({ text: 'once' })
-    const events = await server.db
-      .collection('audit-events')
-      .countDocuments({
-        'action.code': 'NOTE_ADDED',
-        'details.noteId': first.result.id
-      })
+    const events = await server.db.collection('audit-events').countDocuments({
+      'action.code': 'NOTE_ADDED',
+      'details.noteId': first.result.id
+    })
 
     expect(first.statusCode).toBe(201)
     expect(again.statusCode).toBe(200)

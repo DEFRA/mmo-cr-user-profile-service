@@ -1,0 +1,87 @@
+import Joi from 'joi'
+
+import {
+  HTTP_NO_CONTENT,
+  HTTP_NOT_MODIFIED
+} from '#/common/constants/http-status.js'
+import { toActorSnapshot } from '#/services/staff/staffService.js'
+import {
+  clearNotice,
+  getNotice,
+  noticeEtag,
+  setNotice,
+  toAdminNotice,
+  toPublicNotice,
+  validateNoticeMessage
+} from '#/services/serviceNotice/serviceNoticeService.js'
+import { protectedRoute } from '#/routes/users.js'
+
+const writeCapability = 'user-profile.service-notice.write'
+const PUBLIC_MAX_AGE_SECONDS = 60
+
+const respond = (request, h, body, notice, cacheControl) => {
+  const tag = noticeEtag(notice)
+  const response =
+    request.headers['if-none-match'] === tag
+      ? h.response().code(HTTP_NOT_MODIFIED)
+      : h.response(body)
+
+  return response.header('ETag', tag).header('Cache-Control', cacheControl)
+}
+
+export const serviceNotice = [
+  {
+    method: 'GET',
+    path: '/v1/service-notice',
+    options: { auth: false },
+    handler: async (request, h) => {
+      const notice = await getNotice(request.db)
+
+      return respond(
+        request,
+        h,
+        toPublicNotice(notice),
+        notice,
+        `public, max-age=${PUBLIC_MAX_AGE_SECONDS}`
+      )
+    }
+  },
+  {
+    method: 'GET',
+    path: '/v1/service-notice/admin',
+    options: protectedRoute(writeCapability, {}),
+    handler: async (request, h) =>
+      h
+        .response(toAdminNotice(await getNotice(request.db)))
+        .header('Cache-Control', 'no-store')
+  },
+  {
+    method: 'PUT',
+    path: '/v1/service-notice',
+    options: protectedRoute(writeCapability, {
+      payload: Joi.object({ message: Joi.any() }).required()
+    }),
+    handler: async (request, h) => {
+      const message = validateNoticeMessage(request.payload.message)
+      const notice = await setNotice(
+        request.db,
+        message,
+        toActorSnapshot(request.app.staff)
+      )
+
+      return h
+        .response(toAdminNotice(notice))
+        .header('Cache-Control', 'no-store')
+    }
+  },
+  {
+    method: 'DELETE',
+    path: '/v1/service-notice',
+    options: protectedRoute(writeCapability, {}),
+    handler: async (request, h) => {
+      await clearNotice(request.db, toActorSnapshot(request.app.staff))
+
+      return h.response().code(HTTP_NO_CONTENT)
+    }
+  }
+]

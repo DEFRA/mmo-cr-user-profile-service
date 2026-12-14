@@ -74,7 +74,9 @@ export const audit = [
         from: Joi.string().max(MAX_DATE_LENGTH),
         to: Joi.string().max(MAX_DATE_LENGTH),
         performedBy: Joi.string().trim().max(MAX_SEARCH_LENGTH).allow(''),
-        recordType: repeatable(Joi.string().valid('user', 'vessel', 'trip')),
+        recordType: repeatable(
+          Joi.string().valid('user', 'vessel', 'trip', 'service')
+        ),
         ...paging
       })
     }),

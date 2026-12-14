@@ -6,6 +6,7 @@ import { staff } from '#/routes/staff.js'
 import { users } from '#/routes/users.js'
 import { userLifecycle } from '#/routes/userLifecycle.js'
 import { notes } from '#/routes/notes.js'
+import { serviceNotice } from '#/routes/serviceNotice.js'
 import { audit } from '#/routes/audit.js'
 import { vesselLinks } from '#/routes/vesselLinks.js'
 import { roleDefinitions } from '#/routes/roleDefinitions.js'
@@ -23,6 +24,7 @@ export const router = {
           .concat(vesselLinks)
           .concat(audit)
           .concat(notes)
+          .concat(serviceNotice)
       )
     }
   }

@@ -252,6 +252,19 @@ The application's database user must only have `insert` and `find` on `audit-eve
 - `Idempotency-Key` is scoped to the author: a repeat of the same request returns the original note (`200`, no new note or audit event); reuse with a different request is 409 `IDEMPOTENCY_KEY_REUSED`.
 - Each note emits `NOTE_ADDED` (the audit event carries the note id, never the text). Trip notes belong to the Catch Recording Service.
 
+## Service notice
+
+A single global message shown on the public service pages.
+
+| Endpoint                       | Access                                                                                                                                        |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /v1/service-notice`       | Anonymous. `{ message, updatedAt }` (both `null` when none). `Cache-Control: public, max-age=60` and an `ETag`; `If-None-Match` returns `304` |
+| `GET /v1/service-notice/admin` | `service-notice.write`; adds `updatedBy { displayName, role }`                                                                                |
+| `PUT /v1/service-notice`       | `service-notice.write`; `{ message }` trimmed, 1-500 characters (422 `REQUIRED` / `TOO_LONG`)                                                 |
+| `DELETE /v1/service-notice`    | `service-notice.write`; clears the message (204)                                                                                              |
+
+Only the Service Manager role holds `service-notice.write`. Messages are plain text; consumers must output-encode. Updates and clears are audited (`SERVICE_NOTICE_UPDATED`, `SERVICE_NOTICE_CLEARED`, record type `service`).
+
 ## Development helpers
 
 ### MongoDB Locks
