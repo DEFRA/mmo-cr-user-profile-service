@@ -309,3 +309,38 @@ export async function seedInitialServiceManagers(db, rawConfig) {
     }
   }
 }
+
+/**
+ * Read-only staff lookup for the existing role-lookup endpoints. Matches by
+ * the stored identity subject id only (no first-sign-in linking, no side
+ * effects). Returns null for an unknown subject.
+ */
+export async function lookupStaffBySubject(db, subjectId) {
+  const staff = await db
+    .collection(collectionName)
+    .findOne({ 'identity.subjectId': subjectId }, { projection })
+
+  if (!staff) {
+    return null
+  }
+
+  if (staff.status !== 'active') {
+    return {
+      id: staff.id,
+      displayName: staff.displayName,
+      status: staff.status,
+      roles: [],
+      capabilities: []
+    }
+  }
+
+  const roles = await findAdminRolesByKeys(db, staff.roleKeys)
+
+  return {
+    id: staff.id,
+    displayName: staff.displayName,
+    status: staff.status,
+    roles,
+    capabilities: unionCapabilities(roles)
+  }
+}

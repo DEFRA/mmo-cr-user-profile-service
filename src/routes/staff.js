@@ -2,6 +2,7 @@ import Joi from 'joi'
 
 import { authStrategy } from '#/plugins/auth.js'
 import { v1FailAction } from '#/common/helpers/api-error.js'
+import { listAdminRoles } from '#/services/staff/adminRoleService.js'
 import { requireStaffCapability } from '#/services/staff/staffAuthorisation.js'
 import {
   createStaff,
@@ -29,7 +30,42 @@ const protectedRoute = (capability, validate) => ({
   validate: { ...validate, failAction: v1FailAction }
 })
 
+// Any provisioned, active staff member (no specific capability)
+const anyStaffRoute = {
+  auth: authStrategy,
+  ext: { onPostAuth: requireStaffCapability() }
+}
+
 export const staff = [
+  {
+    method: 'GET',
+    path: '/v1/staff/me',
+    options: anyStaffRoute,
+    handler: (request) => {
+      const { id, displayName, email, roles, capabilities } = request.app.staff
+
+      return { id, displayName, email, roles, capabilities }
+    }
+  },
+  {
+    method: 'GET',
+    path: '/v1/admin-roles',
+    options: anyStaffRoute,
+    handler: async (request) => {
+      const includeCapabilities =
+        request.app.staff.capabilities.includes(manageCapability)
+      const roles = await listAdminRoles(request.db)
+
+      return {
+        items: roles.map(({ key, name, releaseStatus, capabilities }) => ({
+          key,
+          name,
+          releaseStatus,
+          ...(includeCapabilities ? { capabilities } : {})
+        }))
+      }
+    }
+  },
   {
     method: 'POST',
     path: '/v1/staff',

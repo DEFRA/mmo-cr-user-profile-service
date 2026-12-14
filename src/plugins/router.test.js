@@ -29,6 +29,8 @@ describe('#router', () => {
         'POST /identity/token-claims',
         'GET /users/{entraObjectId}/roles',
         'GET /roles-definitions/services/{serviceId}',
+        'GET /v1/staff/me',
+        'GET /v1/admin-roles',
         'POST /v1/staff',
         'GET /v1/staff',
         'GET /v1/staff/{id}',

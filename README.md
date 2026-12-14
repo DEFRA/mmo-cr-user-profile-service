@@ -166,6 +166,16 @@ the first Service Manager(s) idempotently at startup (no manual database edits).
 record is linked to the token subject id by email (`email` or `preferred_username` claim). Business
 operations append events (for example `STAFF_PROVISIONED`) to `audit-events`.
 
+### Staff identity and role lookup
+
+- `GET /v1/staff/me` (any active provisioned staff) returns `{ id, displayName, email, roles, capabilities }`.
+  Unprovisioned callers get 403 `STAFF_NOT_PROVISIONED`; deactivated get 403 `STAFF_DEACTIVATED`.
+- `GET /v1/admin-roles` (any staff) lists roles; `capabilities` are included only for holders of
+  `user-profile.staff.manage`.
+- `GET /users/{id}/roles` is unchanged for existing users. For a staff subject it additionally returns
+  `principalId`, `kind: "staff"`, `displayName`, `status` and `capabilities` (roles formatted
+  `admin--<Role Name>`); deactivated staff get empty roles and capabilities.
+
 ## Development helpers
 
 ### MongoDB Locks
