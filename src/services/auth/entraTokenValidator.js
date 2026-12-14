@@ -74,6 +74,18 @@ function createTenantKeyResolver(tenant, options) {
  * only used to select a configured tenant; all trust decisions use the
  * selected tenant's own issuer, audience, algorithms and signing keys.
  */
+/** App-only tokens from the staff tenant whose app id is explicitly allow-listed. */
+function allowListedServiceAppId(payload, tenant, entraConfig) {
+  const appId = payload.azp ?? payload.appid
+
+  return tenant.kind === 'staff' &&
+    payload.idtyp === 'app' &&
+    typeof appId === 'string' &&
+    entraConfig.serviceAppIds?.has(appId)
+    ? appId
+    : null
+}
+
 export function createEntraTokenValidator(entraConfig) {
   const tenants = new Map(
     entraConfig.tenants.map((tenant) => [
@@ -119,14 +131,9 @@ export function createEntraTokenValidator(entraConfig) {
 
     // Service callers: app-only (client-credentials) tokens from the staff tenant
     // whose application id is explicitly allow-listed. Never inferred from claims alone.
-    const appId = payload.azp ?? payload.appid
-    if (
-      tenant.kind === 'staff' &&
-      payload.idtyp === 'app' &&
-      typeof appId === 'string' &&
-      entraConfig.serviceAppIds?.has(appId)
-    ) {
-      return { kind: 'service', subjectId: appId }
+    const serviceAppId = allowListedServiceAppId(payload, tenant, entraConfig)
+    if (serviceAppId) {
+      return { kind: 'service', subjectId: serviceAppId }
     }
 
     const subjectId = payload[entraConfig.userIdClaim]

@@ -17,6 +17,8 @@ import {
 } from '#/services/auth/serviceAuthorisation.js'
 import { protectedRoute, userCapabilities } from '#/routes/users.js'
 
+const CACHE_CONTROL = 'Cache-Control'
+const NO_STORE = 'no-store'
 const HTTP_ACCEPTED = 202
 const HTTP_MULTI_STATUS = 207
 const MAX_ID_LENGTH = 100
@@ -93,7 +95,7 @@ export const audit = [
 
       return h
         .response(await queryAuditEvents(request.db, filter, request.query))
-        .header('Cache-Control', 'no-store')
+        .header(CACHE_CONTROL, NO_STORE)
     }
   },
   {
@@ -113,7 +115,7 @@ export const audit = [
             ...request.query
           })
         )
-        .header('Cache-Control', 'no-store')
+        .header(CACHE_CONTROL, NO_STORE)
   },
   {
     method: 'GET',
@@ -132,6 +134,6 @@ export const audit = [
             ...request.query
           })
         )
-        .header('Cache-Control', 'no-store')
+        .header(CACHE_CONTROL, NO_STORE)
   }
 ]

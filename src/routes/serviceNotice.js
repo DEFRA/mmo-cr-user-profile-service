@@ -16,6 +16,8 @@ import {
 } from '#/services/serviceNotice/serviceNoticeService.js'
 import { protectedRoute } from '#/routes/users.js'
 
+const CACHE_CONTROL = 'Cache-Control'
+const NO_STORE = 'no-store'
 const writeCapability = 'user-profile.service-notice.write'
 const PUBLIC_MAX_AGE_SECONDS = 60
 
@@ -26,7 +28,7 @@ const respond = (request, h, body, notice, cacheControl) => {
       ? h.response().code(HTTP_NOT_MODIFIED)
       : h.response(body)
 
-  return response.header('ETag', tag).header('Cache-Control', cacheControl)
+  return response.header('ETag', tag).header(CACHE_CONTROL, cacheControl)
 }
 
 export const serviceNotice = [
@@ -53,7 +55,7 @@ export const serviceNotice = [
     handler: async (request, h) =>
       h
         .response(toAdminNotice(await getNotice(request.db)))
-        .header('Cache-Control', 'no-store')
+        .header(CACHE_CONTROL, NO_STORE)
   },
   {
     method: 'PUT',
@@ -69,9 +71,7 @@ export const serviceNotice = [
         toActorSnapshot(request.app.staff)
       )
 
-      return h
-        .response(toAdminNotice(notice))
-        .header('Cache-Control', 'no-store')
+      return h.response(toAdminNotice(notice)).header(CACHE_CONTROL, NO_STORE)
     }
   },
   {

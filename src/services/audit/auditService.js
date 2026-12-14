@@ -4,7 +4,9 @@ import { auditCollection, loadUserContexts } from './auditWriter.js'
 import { londonRange } from './londonDates.js'
 
 export const MAX_BATCH_SIZE = 500
-const MAX_FUTURE_MS = 5 * 60_000
+const MS_PER_MINUTE = 60_000
+const FUTURE_TOLERANCE_MINUTES = 5
+const MAX_FUTURE_MS = FUTURE_TOLERANCE_MINUTES * MS_PER_MINUTE
 const MAX_DETAILS_BYTES = 4096
 const MAX_TEXT = 500
 const MAX_ID = 100
@@ -96,7 +98,7 @@ export async function createAuditIndexes(db) {
  * Returns one result per input event, in order.
  */
 export async function ingestAuditEvents(db, events, { now = new Date() } = {}) {
-  const results = new Array(events.length)
+  const results = Array.from({ length: events.length })
   const valid = []
 
   for (const [index, raw] of events.entries()) {
@@ -215,6 +217,49 @@ const searchFields = [
   'actor.displayName'
 ]
 
+const occurredAtClause = (range) =>
+  range.start || range.end
+    ? [
+        {
+          occurredAt: {
+            ...(range.start ? { $gte: range.start } : {}),
+            ...(range.end ? { $lt: range.end } : {})
+          }
+        }
+      ]
+    : []
+
+const actorClause = (performedBy) =>
+  performedBy
+    ? [
+        {
+          'actor.displayName': {
+            $regex: escapeRegex(performedBy),
+            $options: 'i'
+          }
+        }
+      ]
+    : []
+
+const searchClause = (s) => {
+  if (!s) {
+    return []
+  }
+
+  const pattern = { $regex: escapeRegex(s), $options: 'i' }
+
+  return [
+    {
+      $or: [
+        ...searchFields
+          .filter((field) => field !== 'subjectUser.userNumber')
+          .map((field) => ({ [field]: pattern })),
+        ...(/^\d+$/.test(s) ? [{ 'subjectUser.userNumber': Number(s) }] : [])
+      ]
+    }
+  ]
+}
+
 /** Returns null when `from` or `to` is not a valid date. */
 export function buildAuditFilter({ s, from, to, performedBy, recordType }) {
   const range = londonRange(from, to)
@@ -222,37 +267,12 @@ export function buildAuditFilter({ s, from, to, performedBy, recordType }) {
     return null
   }
 
-  const and = []
-  if (range.start || range.end) {
-    and.push({
-      occurredAt: {
-        ...(range.start ? { $gte: range.start } : {}),
-        ...(range.end ? { $lt: range.end } : {})
-      }
-    })
-  }
-  if (recordType?.length > 0) {
-    and.push({ recordType: { $in: recordType } })
-  }
-  if (performedBy) {
-    and.push({
-      'actor.displayName': {
-        $regex: escapeRegex(performedBy),
-        $options: 'i'
-      }
-    })
-  }
-  if (s) {
-    const pattern = { $regex: escapeRegex(s), $options: 'i' }
-    and.push({
-      $or: [
-        ...searchFields
-          .filter((field) => field !== 'subjectUser.userNumber')
-          .map((field) => ({ [field]: pattern })),
-        ...(/^\d+$/.test(s) ? [{ 'subjectUser.userNumber': Number(s) }] : [])
-      ]
-    })
-  }
+  const and = [
+    ...occurredAtClause(range),
+    ...(recordType?.length > 0 ? [{ recordType: { $in: recordType } }] : []),
+    ...actorClause(performedBy),
+    ...searchClause(s)
+  ]
 
   return and.length > 0 ? { $and: and } : {}
 }

@@ -54,6 +54,33 @@ export async function loadUserContexts(db, userIds) {
   return new Map(users.map((user) => [user.id, user]))
 }
 
+const referenceDisplay = ({ type, recordId, userId, userContext, vessel }) =>
+  type === 'user' && recordId === userId
+    ? (userContext?.fullName ?? recordId)
+    : (vessel?.pln ?? recordId)
+
+const toSubjectUser = (userId, userContext) =>
+  userId
+    ? {
+        id: userId,
+        userNumber: userContext?.userNumber ?? null,
+        displayName: userContext?.fullName ?? null
+      }
+    : null
+
+function toVesselContext(vessel, subject, details) {
+  const snapshot = details?.vesselSnapshot
+  const vesselId = vessel?.id ?? subject?.vesselId ?? null
+
+  return vesselId
+    ? {
+        id: vesselId,
+        pln: vessel?.pln ?? snapshot?.pln ?? null,
+        name: vessel?.name ?? snapshot?.name ?? null
+      }
+    : null
+}
+
 /**
  * Append-only audit write used by business operations, stored in the central
  * event schema (PRD U-8.1). A failed write propagates so the operation fails
@@ -74,8 +101,6 @@ export async function recordAuditEvent(
 ) {
   const userId = subject?.userId ?? null
   const userContext = (await loadUserContexts(db, [userId])).get(userId)
-  const snapshot = details?.vesselSnapshot
-  const vesselId = vessel?.id ?? subject?.vesselId ?? null
   const type = recordTypes.has(recordType) ? recordType : 'service'
 
   await db.collection(auditCollection).insertOne({
@@ -85,27 +110,12 @@ export async function recordAuditEvent(
     recordType: type,
     recordReference: {
       id: recordId,
-      display:
-        type === 'user' && recordId === userId
-          ? (userContext?.fullName ?? recordId)
-          : (vessel?.pln ?? recordId)
+      display: referenceDisplay({ type, recordId, userId, userContext, vessel })
     },
     action: { code: action, text: actionTexts[action] ?? action },
     actor: toActor(performedBy),
-    subjectUser: userId
-      ? {
-          id: userId,
-          userNumber: userContext?.userNumber ?? null,
-          displayName: userContext?.fullName ?? null
-        }
-      : null,
-    vessel: vesselId
-      ? {
-          id: vesselId,
-          pln: vessel?.pln ?? snapshot?.pln ?? null,
-          name: vessel?.name ?? snapshot?.name ?? null
-        }
-      : null,
+    subjectUser: toSubjectUser(userId, userContext),
+    vessel: toVesselContext(vessel, subject, details),
     details
   })
 }

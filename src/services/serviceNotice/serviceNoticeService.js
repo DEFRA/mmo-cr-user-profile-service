@@ -11,12 +11,12 @@ const RECORD_ID = 'service-notice'
 
 /** Validates and trims the message; returns the cleaned text. */
 export function validateNoticeMessage(value) {
-  const fail = (code, message) =>
+  const fail = (code, text) =>
     apiError(
       HTTP_UNPROCESSABLE,
       'VALIDATION_FAILED',
       'The request is not valid',
-      [{ field: 'message', code, message }]
+      [{ field: 'message', code, message: text }]
     )
   const message = typeof value === 'string' ? value.trim() : ''
 
