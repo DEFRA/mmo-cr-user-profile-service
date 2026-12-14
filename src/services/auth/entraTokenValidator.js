@@ -117,6 +117,18 @@ export function createEntraTokenValidator(entraConfig) {
       throw new TokenValidationError(error.code ?? 'verification-failed')
     }
 
+    // Service callers: app-only (client-credentials) tokens from the staff tenant
+    // whose application id is explicitly allow-listed. Never inferred from claims alone.
+    const appId = payload.azp ?? payload.appid
+    if (
+      tenant.kind === 'staff' &&
+      payload.idtyp === 'app' &&
+      typeof appId === 'string' &&
+      entraConfig.serviceAppIds?.has(appId)
+    ) {
+      return { kind: 'service', subjectId: appId }
+    }
+
     const subjectId = payload[entraConfig.userIdClaim]
 
     if (typeof subjectId !== 'string' || subjectId === '') {

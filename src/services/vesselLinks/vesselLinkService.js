@@ -129,10 +129,11 @@ export async function createVesselLink(
 
   await recordAuditEvent(db, {
     action: 'VESSEL_ADDED_TO_USER',
-    recordType: 'vessel-link',
-    recordId: link.id,
+    recordType: 'user',
+    recordId: link.userId,
     performedBy: actor,
     subject: { userId, vesselId },
+    vessel: { id: vesselId, ...vesselSnapshot },
     details: { role, vesselSnapshot }
   })
 
@@ -160,10 +161,11 @@ export async function removeVesselLink(
 
   await recordAuditEvent(db, {
     action: 'VESSEL_REMOVED_FROM_USER',
-    recordType: 'vessel-link',
-    recordId: link.id,
+    recordType: 'user',
+    recordId: link.userId,
     performedBy: actor,
     subject: { userId: link.userId, vesselId: link.vesselId },
+    vessel: { id: link.vesselId, ...link.vesselSnapshot },
     details: { role: link.role, vesselSnapshot: link.vesselSnapshot }
   })
 }

@@ -341,11 +341,13 @@ describe('#users routes', () => {
       expect(result).toMatchObject({ fullName: 'Jane Smith', version: 3 })
       expect(headers.etag).toBe('"3"')
 
-      const event = await server.db
-        .collection('audit-events')
-        .findOne({ action: 'USER_AMENDED', recordId: user.id })
+      const event = await server.db.collection('audit-events').findOne({
+        'action.code': 'USER_DETAILS_AMENDED',
+        'recordReference.id': user.id
+      })
       expect(event.details).toEqual({ fields: ['fullName', 'telephone'] })
-      expect(JSON.stringify(event)).not.toContain('Jane Smith')
+      expect(JSON.stringify(event)).not.toContain('0123 4567')
+      expect(JSON.stringify(event)).not.toContain('@example.org')
     })
 
     test('Should return 412 for a stale If-Match and change nothing (AC-2.4)', async () => {

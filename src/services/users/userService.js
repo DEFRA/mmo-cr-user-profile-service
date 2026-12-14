@@ -372,7 +372,7 @@ export async function amendUser(
   }
 
   await recordAuditEvent(db, {
-    action: 'USER_AMENDED',
+    action: 'USER_DETAILS_AMENDED',
     recordType: 'user',
     recordId: userId,
     performedBy: actor,

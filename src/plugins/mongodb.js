@@ -12,6 +12,7 @@ import {
 } from '#/services/staff/staffService.js'
 import { createInvitationIndexes } from '#/services/invitations/invitationService.js'
 import { createVesselLinkIndexes } from '#/services/vesselLinks/vesselLinkService.js'
+import { createAuditIndexes } from '#/services/audit/auditService.js'
 import { createUserIndexes } from '#/services/users/userService.js'
 
 export const mongoDb = {
@@ -64,9 +65,7 @@ async function createIndexes(db) {
   await createUserIndexes(db)
   await createInvitationIndexes(db)
   await createVesselLinkIndexes(db)
-  await db
-    .collection('audit-events')
-    .createIndex({ eventId: 1 }, { unique: true })
+  await createAuditIndexes(db)
 
   // Example of how to create a mongodb index. Remove as required
   await db.collection('example-data').createIndex({ id: 1 })

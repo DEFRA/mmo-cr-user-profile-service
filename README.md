@@ -221,6 +221,25 @@ Staff-only (`kind: staff`) endpoints, capability-checked against locally stored 
 - Links appear immediately in the existing `GET /users/{id}/roles` lookup as `<vesselId>--Owner|Skipper` plus `vesselLinks`; deactivated users get none. Removing a link never touches catch records.
 - Vessels are validated through an injectable Reference Data client (`server.app.referenceDataClient`). The HTTP contract and credential are not yet approved, so the default fails closed with 503 `REFERENCE_DATA_UNAVAILABLE` and links cannot be created in a live environment until an adapter is provided.
 
+## Audit log and history
+
+| Endpoint                             | Caller / capability                                   |
+| ------------------------------------ | ----------------------------------------------------- |
+| `POST /v1/audit-events`              | Service credential only (`user-profile.audit.write`)  |
+| `GET /v1/audit-events`               | Staff `user-profile.audit.read`                       |
+| `GET /v1/users/{userId}/history`     | Staff `users.read` (default page size 10)             |
+| `GET /v1/vessels/{vesselId}/history` | Staff `user-profile.audit.read` (default page size 5) |
+
+- **Service credentials** are Entra client-credentials (app-only) tokens from the staff tenant whose application id (`azp`/`appid`) is listed in `ENTRA_SERVICE_ALLOWED_APP_IDS` (comma-separated). They are classified `kind: service`, never inherit staff capabilities, and cannot call staff routes. Empty disables service access.
+- Ingestion accepts one event or `{ "events": [...] }` (max 500). Responses are `202` (all accepted, including duplicates) or `207` with per-event `results` (`accepted`, `duplicate`, `rejected` with `INVALID_EVENT` or `OCCURRED_AT_IN_FUTURE`). Events are idempotent on `eventId` (unique index, upsert with `$setOnInsert`); `subjectUser` is enriched with `userNumber` and `displayName` from the user store. `details` is limited to 4 KB and rejected if keys look like contact details or secrets.
+- Query: `s`, `from`/`to` (`YYYY-MM-DD`, whole days in Europe/London, inclusive; malformed gives 400 `INVALID_DATE`), `performedBy`, repeatable `recordType` (`user`, `vessel`, `trip`; `service` events only when unfiltered), `page`, `pageSize` (default 10, max 100). Sorted by `occurredAt` descending then ingestion order. `s` is an escaped, case-insensitive `contains` scan; revisit with a search index if volumes need it.
+- Events are append-only: the API exposes no update or delete. This service writes its own events in the central schema after the business change; a failed audit write fails the operation. See ADR 0003 for the transactionality caveat.
+- `AUDIT_RETENTION_YEARS` (default 7, to be confirmed) is informational; the application never deletes events.
+
+### Operations: database role
+
+The application's database user must only have `insert` and `find` on `audit-events` (and `createIndex`/`collMod` at deploy time only). A restricted role example is in `compose/mongo/20-audit-role.js`; production grants are managed by the platform team and must be verified before go-live (PRD AC-8.3).
+
 ## Development helpers
 
 ### MongoDB Locks

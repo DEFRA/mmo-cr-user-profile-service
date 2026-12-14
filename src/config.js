@@ -208,11 +208,25 @@ export const config = convict({
       default: 3600,
       env: 'ENTRA_METADATA_REFRESH_INTERVAL_SECONDS'
     },
+    serviceAllowedAppIds: {
+      doc: 'Comma-separated application (client) ids of service apps allowed to call service-only routes with client-credentials tokens from the staff tenant. Empty disables service access',
+      format: String,
+      default: '',
+      env: 'ENTRA_SERVICE_ALLOWED_APP_IDS'
+    },
     minimumRefreshIntervalSeconds: {
       doc: 'Minimum per-tenant refresh interval in seconds',
       format: 'nat',
       default: 60,
       env: 'ENTRA_MINIMUM_REFRESH_INTERVAL_SECONDS'
+    }
+  },
+  audit: {
+    retentionYears: {
+      doc: 'Minimum audit-event retention in years (to be confirmed against the records policy). Informational for operations: the application never deletes events, so archival or expiry is a platform task',
+      format: 'nat',
+      default: 7,
+      env: 'AUDIT_RETENTION_YEARS'
     }
   },
   staff: {

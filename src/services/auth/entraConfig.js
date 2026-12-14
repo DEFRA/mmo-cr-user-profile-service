@@ -72,6 +72,12 @@ export function resolveEntraConfig(entra) {
     tenants: [user, staff].filter(Boolean),
     algorithms: algorithms.length > 0 ? algorithms : ['RS256'],
     userIdClaim: nonEmpty(entra.userIdClaim),
+    serviceAppIds: new Set(
+      String(entra.serviceAllowedAppIds ?? '')
+        .split(',')
+        .map((id) => id.trim())
+        .filter(Boolean)
+    ),
     requestTimeoutMs: entra.requestTimeoutMs,
     refreshIntervalSeconds: entra.metadataRefreshIntervalSeconds,
     minimumRefreshIntervalSeconds: entra.minimumRefreshIntervalSeconds
