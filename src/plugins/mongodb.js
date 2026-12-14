@@ -1,6 +1,16 @@
 import { MongoClient } from 'mongodb'
 import { LockManager } from 'mongo-locks'
 
+import { config } from '#/config.js'
+import {
+  createAdminRoleIndexes,
+  seedAdminRoles
+} from '#/services/staff/adminRoleService.js'
+import {
+  createStaffIndexes,
+  seedInitialServiceManagers
+} from '#/services/staff/staffService.js'
+
 export const mongoDb = {
   plugin: {
     name: 'mongodb',
@@ -17,6 +27,11 @@ export const mongoDb = {
       const locker = new LockManager(db.collection('mongo-locks'))
 
       await createIndexes(db)
+      await seedAdminRoles(db)
+      await seedInitialServiceManagers(
+        db,
+        config.get('staff.initialServiceManagers')
+      )
 
       server.logger.info(`MongoDb connected to ${databaseName}`)
 
@@ -40,6 +55,12 @@ export const mongoDb = {
 
 async function createIndexes(db) {
   await db.collection('mongo-locks').createIndex({ id: 1 })
+
+  await createAdminRoleIndexes(db)
+  await createStaffIndexes(db)
+  await db
+    .collection('audit-events')
+    .createIndex({ eventId: 1 }, { unique: true })
 
   // Example of how to create a mongodb index. Remove as required
   await db.collection('example-data').createIndex({ id: 1 })

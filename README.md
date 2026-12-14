@@ -122,6 +122,10 @@ git config --global core.autocrlf false
 | `POST: /identity/token-claims`                 | Mock User Profile Service — Entra token-claims enrichment (unauthenticated, development mock) |
 | `GET: /users/<entraObjectId>/roles`            | Mock User Profile Service — assigned user roles (valid JWT required, development mock)        |
 | `GET: /roles-definitions/services/<serviceId>` | Mock User Profile Service — role-to-capability definitions (valid JWT required, dev mock)     |
+| `POST/GET: /v1/staff`                          | Staff provisioning (staff token with `user-profile.staff.manage`)                             |
+| `GET: /v1/staff/<id>`                          | Retrieve a staff member (`user-profile.staff.manage`)                                         |
+| `PUT: /v1/staff/<id>/roles`                    | Replace a staff member's roles (`user-profile.staff.manage`)                                  |
+| `POST: /v1/staff/<id>/deactivation`            | Deactivate / reactivate (`.../reactivation`) staff (`user-profile.staff.manage`)              |
 
 See [docs/mock-user-profile-service.md](./docs/mock-user-profile-service.md) for the full mock contract,
 request/response examples and security limitations.
@@ -149,6 +153,18 @@ See [ADR 0001](docs/adr/0001-dual-tenant-entra-jwt-authentication.md).
 
 Startup fails for partial staff configuration or when both tenants share an issuer. Incomplete user
 configuration never authenticates (fail closed). `POST /identity/token-claims` and `/health` remain anonymous.
+
+## Staff, admin roles and capabilities
+
+Staff are provisioned **locally** (collection `staff`); Entra groups and token role claims never grant
+capabilities. Eight admin roles and their capability mapping (PRD section 4) are stored in `admin-roles`
+and inserted at startup only if missing, so operator changes are preserved. A staff member's capabilities
+are the deduplicated union of their roles. Errors on `/v1` use `{ "error": { "code", "message", "details" } }`.
+
+Runbook: set `INITIAL_SERVICE_MANAGERS='[{"email":"a@example.org","displayName":"A Person"}]'` to provision
+the first Service Manager(s) idempotently at startup (no manual database edits). On first sign-in the
+record is linked to the token subject id by email (`email` or `preferred_username` claim). Business
+operations append events (for example `STAFF_PROVISIONED`) to `audit-events`.
 
 ## Development helpers
 

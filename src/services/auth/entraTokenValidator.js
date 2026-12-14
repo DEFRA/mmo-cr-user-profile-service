@@ -123,7 +123,16 @@ export function createEntraTokenValidator(entraConfig) {
       throw new TokenValidationError('missing-subject')
     }
 
-    // kind comes from the verified tenant, never from a token claim
-    return { kind: tenant.kind, subjectId }
+    // kind comes from the verified tenant, never from a token claim. The email
+    // is only used to link a pre-provisioned staff record on first sign-in.
+    const email = [payload.email, payload.preferred_username].find(
+      (value) => typeof value === 'string' && value.includes('@')
+    )
+
+    return {
+      kind: tenant.kind,
+      subjectId,
+      ...(tenant.kind === 'staff' && email ? { email } : {})
+    }
   }
 }

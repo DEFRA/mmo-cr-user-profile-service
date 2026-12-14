@@ -215,6 +215,14 @@ export const config = convict({
       env: 'ENTRA_MINIMUM_REFRESH_INTERVAL_SECONDS'
     }
   },
+  staff: {
+    initialServiceManagers: {
+      doc: 'JSON array of { email, displayName } provisioned as Service Managers at startup if absent',
+      format: String,
+      default: '[]',
+      env: 'INITIAL_SERVICE_MANAGERS'
+    }
+  },
   tracing: {
     header: {
       doc: 'CDP tracing header name',

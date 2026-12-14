@@ -28,7 +28,13 @@ describe('#router', () => {
         'GET /health',
         'POST /identity/token-claims',
         'GET /users/{entraObjectId}/roles',
-        'GET /roles-definitions/services/{serviceId}'
+        'GET /roles-definitions/services/{serviceId}',
+        'POST /v1/staff',
+        'GET /v1/staff',
+        'GET /v1/staff/{id}',
+        'PUT /v1/staff/{id}/roles',
+        'POST /v1/staff/{id}/deactivation',
+        'POST /v1/staff/{id}/reactivation'
       ])
     )
   })
