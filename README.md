@@ -50,6 +50,10 @@ Install application dependencies:
 npm install
 ```
 
+### Environment variables
+
+Copy `.env.example` to `.env` (git-ignored; loaded by `npm run dev`) and replace the placeholder Entra values. The file lists every setting from `src/config.js` with its default. Authentication fails closed until `ENTRA_USER_ID_CLAIM` and the tenant settings are set, and `INITIAL_SERVICE_MANAGERS` is needed to bootstrap the first administrator.
+
 ### Git hooks
 
 Install git hooks (optional)
