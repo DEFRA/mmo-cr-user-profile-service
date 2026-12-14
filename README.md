@@ -176,6 +176,24 @@ operations append events (for example `STAFF_PROVISIONED`) to `audit-events`.
   `principalId`, `kind: "staff"`, `displayName`, `status` and `capabilities` (roles formatted
   `admin--<Role Name>`); deactivated staff get empty roles and capabilities.
 
+## Users (admin API)
+
+Staff-only (`kind: staff`) endpoints, capability-checked against locally stored roles:
+
+| Endpoint                   | Capability                                                   |
+| -------------------------- | ------------------------------------------------------------ |
+| `POST /v1/users`           | `users.manage` or `users.create`                             |
+| `GET /v1/users`            | `users.read`                                                 |
+| `GET /v1/users/{userId}`   | `users.read` (`ETag` carries `version`)                      |
+| `PATCH /v1/users/{userId}` | `users.manage`; requires `If-Match` (428 missing, 412 stale) |
+
+- Validation errors are 422 listing every field (`details: [{ field, code, message }]`); duplicate email (case-insensitive, including deactivated users) is 409 `ALREADY_IN_USE`.
+- `GET /v1/users` supports `s`, `status`, `assistedDigital`, `administration`, `ids` (max 100, ignores other filters), `notLinkedToVesselId`, `view=lookup`, `page`, `pageSize` (max 100, default 10) and `sort` (`fullName`, `createdAt`, `status`, `-` prefix). Deactivated users are excluded unless `s` is non-empty or `status=deactivated`.
+- Callers without `users.read-contact-details` never receive `email`, `telephone` or the invitation recipient (returned `null` with `contactDetailsRestricted: true`) and search by name only. Responses containing contact details are `Cache-Control: no-store`.
+- Deactivated users cannot be amended (409 `USER_DEACTIVATED`).
+- FDST "limited" amendment/deactivation is not defined in the PRD (R-4.5), so callers holding only `amend-limited` / `deactivate-limited` get 403 `ROLE_NOT_PERMITTED` until the permitted fields and conditions are agreed.
+- User numbers come from an atomic counter (`counters` collection). Search uses an escaped, bounded `contains` match over normalised name, email and telephone fields; revisit with a text/n-gram index if volumes require it.
+
 ## Development helpers
 
 ### MongoDB Locks

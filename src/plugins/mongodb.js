@@ -10,6 +10,7 @@ import {
   createStaffIndexes,
   seedInitialServiceManagers
 } from '#/services/staff/staffService.js'
+import { createUserIndexes } from '#/services/users/userService.js'
 
 export const mongoDb = {
   plugin: {
@@ -58,6 +59,7 @@ async function createIndexes(db) {
 
   await createAdminRoleIndexes(db)
   await createStaffIndexes(db)
+  await createUserIndexes(db)
   await db
     .collection('audit-events')
     .createIndex({ eventId: 1 }, { unique: true })

@@ -9,6 +9,8 @@ import { resolveStaffPrincipal } from '#/services/staff/staffService.js'
  * as a substitute for a capability check.
  */
 export function requireStaffCapability(capability = null) {
+  const accepted = [capability].flat().filter(Boolean)
+
   return {
     method: async (request, h) => {
       const { kind, subjectId, email } = request.auth.credentials
@@ -22,8 +24,11 @@ export function requireStaffCapability(capability = null) {
         email
       })
 
-      // No capability means any provisioned, active staff member
-      if (capability && !staff.capabilities.includes(capability)) {
+      // No capability means any provisioned, active staff member; a list means any one of them
+      if (
+        accepted.length > 0 &&
+        !accepted.some((name) => staff.capabilities.includes(name))
+      ) {
         throw apiError(
           HTTP_FORBIDDEN,
           'INSUFFICIENT_CAPABILITY',
