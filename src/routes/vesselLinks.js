@@ -1,6 +1,9 @@
 import Joi from 'joi'
 
-import { HTTP_CREATED } from '#/common/constants/http-status.js'
+import {
+  HTTP_CREATED,
+  HTTP_NO_CONTENT
+} from '#/common/constants/http-status.js'
 import { toActorSnapshot } from '#/services/staff/staffService.js'
 import {
   createVesselLink,
@@ -80,7 +83,7 @@ export const vesselLinks = [
         context(request)
       )
 
-      return h.response().code(204)
+      return h.response().code(HTTP_NO_CONTENT)
     }
   }
 ]

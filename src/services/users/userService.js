@@ -227,15 +227,23 @@ function buildSearchFilter(search, canSeeContact) {
   return { $or: clauses }
 }
 
+// Deactivated users are hidden unless searched for or explicitly requested
+function buildStatusFilter(statuses, search) {
+  if (statuses.length > 0) {
+    return { $in: statuses }
+  }
+
+  return search ? null : { $ne: 'deactivated' }
+}
+
 async function buildListFilter(db, query, canSeeContact) {
   const search = query.s?.trim() ?? ''
   const statuses = query.status ?? []
   const and = []
 
-  if (statuses.length > 0) {
-    and.push({ status: { $in: statuses } })
-  } else if (!search) {
-    and.push({ status: { $ne: 'deactivated' } })
+  const statusFilter = buildStatusFilter(statuses, search)
+  if (statusFilter) {
+    and.push({ status: statusFilter })
   }
   if (query.assistedDigital?.length > 0) {
     and.push({ assistedDigital: { $in: query.assistedDigital } })

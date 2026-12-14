@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 import {
   HTTP_CONFLICT,
+  MONGO_DUPLICATE_KEY,
   HTTP_FORBIDDEN,
   HTTP_NOT_FOUND,
   HTTP_UNPROCESSABLE
@@ -116,7 +117,7 @@ export async function createVesselLink(
   try {
     await db.collection(vesselLinksCollection).insertOne({ ...link })
   } catch (error) {
-    if (error?.code === 11000) {
+    if (error?.code === MONGO_DUPLICATE_KEY) {
       throw apiError(
         HTTP_CONFLICT,
         'LINK_ALREADY_EXISTS',
