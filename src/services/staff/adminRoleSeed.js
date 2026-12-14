@@ -100,5 +100,5 @@ export const seededAdminRoles = adminRoleSeed.map((role) => ({
   capabilities: Object.entries(capabilityGrants)
     .filter(([, roleKeys]) => roleKeys.includes(role.key))
     .map(([capability]) => capability)
-    .sort()
+    .sort((a, b) => a.localeCompare(b))
 }))
