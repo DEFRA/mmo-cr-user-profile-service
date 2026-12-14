@@ -8,6 +8,7 @@ convict.addFormats(convictFormatWithValidator)
 
 const isProduction = process.env.NODE_ENV === 'production'
 const isTest = process.env.NODE_ENV === 'test'
+const MAX_ASSISTED_LIFETIME_MINUTES = 240
 
 export const config = convict({
   serviceVersion: {
@@ -239,8 +240,14 @@ export const config = convict({
     lifetimeMinutes: {
       doc: 'Assisted-access grant lifetime in minutes (1 to 240; the PRD maximum is four hours)',
       format: (value) => {
-        if (!Number.isInteger(value) || value < 1 || value > 240) {
-          throw new TypeError('must be an integer from 1 to 240')
+        if (
+          !Number.isInteger(value) ||
+          value < 1 ||
+          value > MAX_ASSISTED_LIFETIME_MINUTES
+        ) {
+          throw new TypeError(
+            `must be an integer from 1 to ${MAX_ASSISTED_LIFETIME_MINUTES}`
+          )
         }
       },
       default: 60,

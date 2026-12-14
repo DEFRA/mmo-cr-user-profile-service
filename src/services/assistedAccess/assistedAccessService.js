@@ -16,7 +16,7 @@ import { getRequiredUser } from '#/services/users/userService.js'
 export const grantsCollection = 'assistedAccessGrants'
 const MS_PER_MINUTE = 60_000
 const MS_PER_SECOND = 1000
-const RETAIN_AFTER_EXPIRY_SECONDS = 30 * 24 * 60 * 60
+const RETAIN_AFTER_EXPIRY_SECONDS = 2_592_000 // 30 days
 const MAX_CACHE_SECONDS = 60
 const SERVICE_MANAGER_KEY = 'service-manager'
 
