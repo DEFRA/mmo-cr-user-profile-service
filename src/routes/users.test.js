@@ -62,6 +62,8 @@ describe('#users routes', () => {
     await server.initialize()
     await new Promise((resolve) => setTimeout(resolve, 300))
 
+    server.app.invitationNotifier = { send: async () => {} }
+
     await provision('fdst', ['fdst'])
     await provision('otherops', ['other-operations'])
     await provision('helpline', ['helpline'])
@@ -80,14 +82,14 @@ describe('#users routes', () => {
 
       expect(first.statusCode).toBe(201)
       expect(first.headers.location).toBe(`/v1/users/${first.result.id}`)
-      expect(first.headers.etag).toBe('"1"')
+      expect(first.headers.etag).toBe('"2"')
       expect(first.headers['cache-control']).toBe('no-store')
       expect(first.result).toMatchObject({
         fullName: 'Jane Doe',
-        status: 'created',
+        status: 'invited',
         address: { postcode: 'TR18 5HW' },
-        invitation: { status: 'none' },
-        version: 1
+        invitation: { status: 'sent' },
+        version: 2
       })
       expect(second.result.userNumber).toBe(first.result.userNumber + 1)
     })
@@ -227,7 +229,7 @@ describe('#users routes', () => {
     test('Should filter, sort and paginate', async () => {
       const filtered = await call(
         'GET',
-        '/v1/users?administration=Wales&administration=Scotland&assistedDigital=no&status=created&sort=fullName&pageSize=1&page=1'
+        '/v1/users?administration=Wales&administration=Scotland&assistedDigital=no&status=invited&sort=fullName&pageSize=1&page=1'
       )
       const yes = await call('GET', '/v1/users?assistedDigital=yes')
 
@@ -306,7 +308,7 @@ describe('#users routes', () => {
       })
 
       expect(found.statusCode).toBe(200)
-      expect(found.headers.etag).toBe('"1"')
+      expect(found.headers.etag).toBe('"2"')
       expect(found.result.email).toBe('profile@example.org')
       expect(missing.statusCode).toBe(404)
       expect(missing.result.error.code).toBe('USER_NOT_FOUND')
@@ -318,7 +320,7 @@ describe('#users routes', () => {
 
   describe('PATCH /v1/users/{userId}', () => {
     let user
-    const patch = (payload, { as, ifMatch = '"1"', id = user.id } = {}) =>
+    const patch = (payload, { as, ifMatch = '"2"', id = user.id } = {}) =>
       call('PATCH', `/v1/users/${id}`, {
         as,
         payload,
@@ -336,8 +338,8 @@ describe('#users routes', () => {
       })
 
       expect(statusCode).toBe(200)
-      expect(result).toMatchObject({ fullName: 'Jane Smith', version: 2 })
-      expect(headers.etag).toBe('"2"')
+      expect(result).toMatchObject({ fullName: 'Jane Smith', version: 3 })
+      expect(headers.etag).toBe('"3"')
 
       const event = await server.db
         .collection('audit-events')
@@ -380,7 +382,10 @@ describe('#users routes', () => {
       const assisted = (
         await create({ assistedDigital: true, email: undefined })
       ).result
-      const cleared = await patch({ email: null }, { id: assisted.id })
+      const cleared = await patch(
+        { email: null },
+        { id: assisted.id, ifMatch: '"1"' }
+      )
       const empty = await patch({})
       const dup = await patch({ email: 'FIRST@example.org' })
 

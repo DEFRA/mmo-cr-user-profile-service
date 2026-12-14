@@ -194,6 +194,21 @@ Staff-only (`kind: staff`) endpoints, capability-checked against locally stored 
 - FDST "limited" amendment/deactivation is not defined in the PRD (R-4.5), so callers holding only `amend-limited` / `deactivate-limited` get 403 `ROLE_NOT_PERMITTED` until the permitted fields and conditions are agreed.
 - User numbers come from an atomic counter (`counters` collection). Search uses an escaped, bounded `contains` match over normalised name, email and telephone fields; revisit with a text/n-gram index if volumes require it.
 
+### User lifecycle and invitations
+
+| Endpoint                                     | Capability / caller                                         |
+| -------------------------------------------- | ----------------------------------------------------------- |
+| `POST /v1/users/{userId}/deactivation`       | `users.deactivate` (`deactivate-limited` alone gets 403)    |
+| `POST /v1/users/{userId}/reactivation`       | `users.deactivate`; restores the previous status            |
+| `POST /v1/users/{userId}/invitations`        | `users.manage`; resends, superseding any pending invitation |
+| `POST /v1/users/{userId}/invitations/revoke` | `users.manage`; idempotent                                  |
+| `POST /v1/invitations/accept`                | End-user (`kind: user`) token; body `{ "token": "..." }`    |
+
+- Creating a user with an email issues an invitation. Only the SHA-256 hash of the token is stored (`invitations` collection); see ADR 0002.
+- Acceptance links the token's subject to the user (409 `IDENTITY_ALREADY_LINKED` if already used); unknown token 404, used/revoked/superseded 410 `INVITATION_NOT_USABLE`, past expiry 410 `INVITATION_EXPIRED`.
+- A send failure never fails the request: the invitation is recorded `failed` and the account status is unchanged.
+- Config: `INVITATION_EXPIRY_DAYS` (default 7) and `INVITATION_NOTIFIER` (`none` fails closed, recording `failed`; `log` logs a generic line only). No email provider is integrated yet.
+
 ## Development helpers
 
 ### MongoDB Locks

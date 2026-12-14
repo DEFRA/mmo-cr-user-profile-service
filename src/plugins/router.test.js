@@ -40,7 +40,12 @@ describe('#router', () => {
         'POST /v1/users',
         'GET /v1/users',
         'GET /v1/users/{userId}',
-        'PATCH /v1/users/{userId}'
+        'PATCH /v1/users/{userId}',
+        'POST /v1/users/{userId}/deactivation',
+        'POST /v1/users/{userId}/reactivation',
+        'POST /v1/users/{userId}/invitations',
+        'POST /v1/users/{userId}/invitations/revoke',
+        'POST /v1/invitations/accept'
       ])
     )
   })

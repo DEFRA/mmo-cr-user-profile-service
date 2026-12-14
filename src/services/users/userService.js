@@ -79,6 +79,10 @@ const emailInUse = () =>
     ]
   )
 
+// A sent invitation whose expiry has passed reads as expired without a background job
+const effectiveInvitationStatus = ({ status, expiresAt }) =>
+  status === 'sent' && expiresAt && expiresAt <= new Date() ? 'expired' : status
+
 /**
  * Applies contact-detail protection (PRD U-5): callers without the capability
  * receive null email, telephone and invitation recipient and a restriction flag.
@@ -99,7 +103,7 @@ export function toUserRepresentation(user, { canSeeContact }) {
     createdAt: user.createdAt,
     createdBy: user.createdBy,
     invitation: {
-      status: user.invitation.status,
+      status: effectiveInvitationStatus(user.invitation),
       sentAt: user.invitation.sentAt,
       sentTo: canSeeContact ? user.invitation.sentTo : null,
       expiresAt: user.invitation.expiresAt
@@ -190,6 +194,12 @@ export async function createUser(db, payload, actor) {
 
 export async function findUserById(db, userId) {
   return db.collection(usersCollection).findOne({ id: userId }, { projection })
+}
+
+export async function findUserBySubject(db, subjectId) {
+  return db
+    .collection(usersCollection)
+    .findOne({ 'identity.subjectId': subjectId }, { projection })
 }
 
 export async function getRequiredUser(db, userId) {
@@ -371,4 +381,85 @@ export function staleVersion() {
     'PRECONDITION_FAILED',
     'The user has changed since it was last read'
   )
+}
+
+async function transitionUser(db, userId, { from, set, action, actor }) {
+  const updated = await db.collection(usersCollection).findOneAndUpdate(
+    { id: userId, ...from },
+    {
+      $set: { ...set, updatedAt: new Date() },
+      $inc: { version: 1 }
+    },
+    { returnDocument: 'after', projection }
+  )
+
+  if (updated) {
+    await recordAuditEvent(db, {
+      action,
+      recordType: 'user',
+      recordId: userId,
+      performedBy: actor,
+      subject: { userId }
+    })
+  }
+
+  return updated
+}
+
+/** Deactivates a user (idempotent), retaining all data and revoking pending invitations. */
+export async function deactivateUser(db, userId, { actor }) {
+  const user = await getRequiredUser(db, userId)
+
+  if (user.status === 'deactivated') {
+    return user
+  }
+
+  await db
+    .collection('invitations')
+    .updateMany({ userId, status: 'pending' }, { $set: { status: 'revoked' } })
+
+  const set = { status: 'deactivated', previousStatus: user.status }
+  if (user.invitation.status === 'sent') {
+    set['invitation.status'] = 'revoked'
+  }
+
+  const updated = await transitionUser(db, userId, {
+    from: { status: user.status },
+    set,
+    action: 'USER_DEACTIVATED',
+    actor
+  })
+
+  // A concurrent change won; report the current state
+  return updated ?? getRequiredUser(db, userId)
+}
+
+/** Restores the status held before deactivation (default accepted). */
+export async function reactivateUser(db, userId, { actor }) {
+  const user = await getRequiredUser(db, userId)
+
+  if (user.status !== 'deactivated') {
+    throw apiError(
+      HTTP_CONFLICT,
+      'USER_NOT_DEACTIVATED',
+      'The user is not deactivated'
+    )
+  }
+
+  const updated = await transitionUser(db, userId, {
+    from: { status: 'deactivated' },
+    set: { status: user.previousStatus ?? 'accepted', previousStatus: null },
+    action: 'USER_REACTIVATED',
+    actor
+  })
+
+  if (!updated) {
+    throw apiError(
+      HTTP_CONFLICT,
+      'USER_NOT_DEACTIVATED',
+      'The user is not deactivated'
+    )
+  }
+
+  return updated
 }

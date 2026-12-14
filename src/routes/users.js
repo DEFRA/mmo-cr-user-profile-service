@@ -1,5 +1,6 @@
 import Joi from 'joi'
 
+import { config } from '#/config.js'
 import { authStrategy } from '#/plugins/auth.js'
 import { apiError, v1FailAction } from '#/common/helpers/api-error.js'
 import {
@@ -7,6 +8,7 @@ import {
   HTTP_FORBIDDEN,
   HTTP_PRECONDITION_REQUIRED
 } from '#/common/constants/http-status.js'
+import { issueInvitation } from '#/services/invitations/invitationService.js'
 import { requireStaffCapability } from '#/services/staff/staffAuthorisation.js'
 import { toActorSnapshot } from '#/services/staff/staffService.js'
 import {
@@ -59,19 +61,26 @@ const listQuery = Joi.object({
 
 const bodyObject = Joi.object().unknown(true).required()
 
-const protectedRoute = (capability, validate) => ({
+export const protectedRoute = (capability, validate) => ({
   auth: authStrategy,
   ext: { onPostAuth: requireStaffCapability(capability) },
   validate: { ...validate, failAction: v1FailAction }
 })
 
-const canSeeContact = (request) =>
+export const canSeeContact = (request) =>
   request.app.staff.capabilities.includes(userCapabilities.readContact)
 
-const withCaching = (response, restricted) =>
+export const withCaching = (response, restricted) =>
   restricted ? response : response.header('Cache-Control', 'no-store')
 
-const etag = (version) => `"${version}"`
+export const invitationContext = (request, actor) => ({
+  notifier: request.server.app.invitationNotifier,
+  expiryDays: config.get('invitations.expiryDays'),
+  actor,
+  logger: request.logger
+})
+
+export const etag = (version) => `"${version}"`
 
 function parseIfMatch(header) {
   if (!header) {
@@ -101,11 +110,16 @@ export const users = [
       }
     ),
     handler: async (request, h) => {
-      const user = await createUser(
-        request.db,
-        request.payload,
-        toActorSnapshot(request.app.staff)
-      )
+      const actor = toActorSnapshot(request.app.staff)
+      let user = await createUser(request.db, request.payload, actor)
+
+      if (user.email) {
+        user = await issueInvitation(
+          request.db,
+          invitationContext(request, actor),
+          user
+        )
+      }
       const representation = toUserRepresentation(user, {
         canSeeContact: canSeeContact(request)
       })

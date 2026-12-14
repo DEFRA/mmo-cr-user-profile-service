@@ -2,6 +2,7 @@ import Boom from '@hapi/boom'
 
 import { getRolesForUser } from '#/services/userRoles/userRoleService.js'
 import { lookupStaffBySubject } from '#/services/staff/staffService.js'
+import { findUserBySubject } from '#/services/users/userService.js'
 
 // Non-empty vessel placeholder for staff roles; ignored when mapping capabilities
 export const staffVesselPlaceholder = 'admin'
@@ -23,10 +24,16 @@ export async function lookupRolesForPrincipal(db, entraObjectId) {
   }
 
   let staff
+  let user = null
   try {
     staff = await lookupStaffBySubject(db, entraObjectId)
+    user = staff ? null : await findUserBySubject(db, entraObjectId)
   } catch {
     throw Boom.serverUnavailable('Role lookup is temporarily unavailable')
+  }
+
+  if (user) {
+    return { ...base, roles: [], ...toUserPrincipal(user) }
   }
 
   if (!staff) {
@@ -43,5 +50,17 @@ export async function lookupRolesForPrincipal(db, entraObjectId) {
     displayName: staff.displayName,
     status: staff.status,
     capabilities: staff.capabilities
+  }
+}
+
+// Deactivated users have no capabilities and no vessel links (PRD U-12.3)
+function toUserPrincipal(user) {
+  return {
+    principalId: user.id,
+    kind: 'user',
+    displayName: user.fullName,
+    status: user.status,
+    capabilities: [],
+    vesselLinks: []
   }
 }

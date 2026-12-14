@@ -4,6 +4,7 @@ import { identity } from '#/routes/identity.js'
 import { userRoles } from '#/routes/userRoles.js'
 import { staff } from '#/routes/staff.js'
 import { users } from '#/routes/users.js'
+import { userLifecycle } from '#/routes/userLifecycle.js'
 import { roleDefinitions } from '#/routes/roleDefinitions.js'
 
 export const router = {
@@ -15,6 +16,7 @@ export const router = {
           .concat(example)
           .concat(staff)
           .concat(users)
+          .concat(userLifecycle)
       )
     }
   }
