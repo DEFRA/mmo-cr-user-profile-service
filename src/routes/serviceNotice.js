@@ -18,6 +18,7 @@ import { protectedRoute } from '#/routes/users.js'
 
 const CACHE_CONTROL = 'Cache-Control'
 const NO_STORE = 'no-store'
+const noticePath = '/v1/service-notice'
 const writeCapability = 'user-profile.service-notice.write'
 const PUBLIC_MAX_AGE_SECONDS = 60
 
@@ -34,7 +35,7 @@ const respond = (request, h, body, notice, cacheControl) => {
 export const serviceNotice = [
   {
     method: 'GET',
-    path: '/v1/service-notice',
+    path: noticePath,
     options: { auth: false },
     handler: async (request, h) => {
       const notice = await getNotice(request.db)
@@ -50,7 +51,7 @@ export const serviceNotice = [
   },
   {
     method: 'GET',
-    path: '/v1/service-notice/admin',
+    path: `${noticePath}/admin`,
     options: protectedRoute(writeCapability, {}),
     handler: async (request, h) =>
       h
@@ -59,7 +60,7 @@ export const serviceNotice = [
   },
   {
     method: 'PUT',
-    path: '/v1/service-notice',
+    path: noticePath,
     options: protectedRoute(writeCapability, {
       payload: Joi.object({ message: Joi.any() }).required()
     }),
@@ -76,7 +77,7 @@ export const serviceNotice = [
   },
   {
     method: 'DELETE',
-    path: '/v1/service-notice',
+    path: noticePath,
     options: protectedRoute(writeCapability, {}),
     handler: async (request, h) => {
       await clearNotice(request.db, toActorSnapshot(request.app.staff))
