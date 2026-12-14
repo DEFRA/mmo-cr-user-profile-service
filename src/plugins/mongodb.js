@@ -11,6 +11,7 @@ import {
   seedInitialServiceManagers
 } from '#/services/staff/staffService.js'
 import { createInvitationIndexes } from '#/services/invitations/invitationService.js'
+import { createVesselLinkIndexes } from '#/services/vesselLinks/vesselLinkService.js'
 import { createUserIndexes } from '#/services/users/userService.js'
 
 export const mongoDb = {
@@ -62,6 +63,7 @@ async function createIndexes(db) {
   await createStaffIndexes(db)
   await createUserIndexes(db)
   await createInvitationIndexes(db)
+  await createVesselLinkIndexes(db)
   await db
     .collection('audit-events')
     .createIndex({ eventId: 1 }, { unique: true })

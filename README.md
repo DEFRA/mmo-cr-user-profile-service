@@ -209,6 +209,18 @@ Staff-only (`kind: staff`) endpoints, capability-checked against locally stored 
 - A send failure never fails the request: the invitation is recorded `failed` and the account status is unchanged.
 - Config: `INVITATION_EXPIRY_DAYS` (default 7) and `INVITATION_NOTIFIER` (`none` fails closed, recording `failed`; `log` logs a generic line only). No email provider is integrated yet.
 
+## Vessel links
+
+| Endpoint                           | Capability                                                             |
+| ---------------------------------- | ---------------------------------------------------------------------- |
+| `POST /v1/vessel-links`            | `vessel-links.manage`, or `manage-skipper` for `Skipper (Master)` only |
+| `GET /v1/vessel-links`             | `users.read`; requires `userId` or `vesselId`; sorted by `linkedAt`    |
+| `DELETE /v1/vessel-links/{linkId}` | Same rules as create; hard delete, history kept in the audit log       |
+
+- Body `{ userId, vesselId, role }`, role `Owner (Nominee)` or `Skipper (Master)`; one link per user and vessel (409 `LINK_ALREADY_EXISTS`); unknown vessel 422 `UNKNOWN_VESSEL`; inactive 422 `VESSEL_INACTIVE`; deactivated user 409 `USER_DEACTIVATED`; a restricted caller gets 403 `ROLE_NOT_PERMITTED`.
+- Links appear immediately in the existing `GET /users/{id}/roles` lookup as `<vesselId>--Owner|Skipper` plus `vesselLinks`; deactivated users get none. Removing a link never touches catch records.
+- Vessels are validated through an injectable Reference Data client (`server.app.referenceDataClient`). The HTTP contract and credential are not yet approved, so the default fails closed with 503 `REFERENCE_DATA_UNAVAILABLE` and links cannot be created in a live environment until an adapter is provided.
+
 ## Development helpers
 
 ### MongoDB Locks

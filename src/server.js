@@ -7,6 +7,7 @@ import { router } from '#/plugins/router.js'
 import { requestLogger } from '#/plugins/request-logger.js'
 import { mongoDb } from '#/plugins/mongodb.js'
 import { auth } from '#/plugins/auth.js'
+import { referenceDataClient } from '#/plugins/reference-data-client.js'
 import { invitationNotifier } from '#/plugins/invitation-notifier.js'
 import { failAction } from '#/common/helpers/fail-action.js'
 import { pulse } from '#/plugins/pulse.js'
@@ -60,6 +61,7 @@ export async function createServer() {
     },
     auth,
     invitationNotifier,
+    referenceDataClient,
     router
   ])
 
