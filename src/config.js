@@ -229,6 +229,24 @@ export const config = convict({
       env: 'AUDIT_RETENTION_YEARS'
     }
   },
+  assistedAccess: {
+    launchUrl: {
+      doc: 'Catch Recording client address opened for assisted access; the grant id is added as the grantId query parameter. Assisted access fails closed (503) when unset',
+      format: String,
+      default: '',
+      env: 'ASSISTED_ACCESS_LAUNCH_URL'
+    },
+    lifetimeMinutes: {
+      doc: 'Assisted-access grant lifetime in minutes (1 to 240; the PRD maximum is four hours)',
+      format: (value) => {
+        if (!Number.isInteger(value) || value < 1 || value > 240) {
+          throw new TypeError('must be an integer from 1 to 240')
+        }
+      },
+      default: 60,
+      env: 'ASSISTED_ACCESS_LIFETIME_MINUTES'
+    }
+  },
   staff: {
     initialServiceManagers: {
       doc: 'JSON array of { email, displayName } provisioned as Service Managers at startup if absent',
