@@ -114,17 +114,41 @@ git config --global core.autocrlf false
 
 ## API endpoints
 
-| Endpoint                                       | Description                                                                                    |
-| :--------------------------------------------- | :--------------------------------------------------------------------------------------------- |
-| `GET: /health`                                 | Health                                                                                         |
-| `GET: /example    `                            | Example API (remove as needed)                                                                 |
-| `GET: /example/<id>`                           | Example API (remove as needed)                                                                 |
-| `POST: /identity/token-claims`                 | Mock User Profile Service — Entra token-claims enrichment (unauthenticated, development mock)  |
-| `GET: /users/<entraObjectId>/roles`            | Mock User Profile Service — assigned user roles (unauthenticated, development mock)            |
-| `GET: /roles-definitions/services/<serviceId>` | Mock User Profile Service — role-to-capability definitions (unauthenticated, development mock) |
+| Endpoint                                       | Description                                                                                   |
+| :--------------------------------------------- | :-------------------------------------------------------------------------------------------- |
+| `GET: /health`                                 | Health                                                                                        |
+| `GET: /example    `                            | Example API (remove as needed)                                                                |
+| `GET: /example/<id>`                           | Example API (remove as needed)                                                                |
+| `POST: /identity/token-claims`                 | Mock User Profile Service — Entra token-claims enrichment (unauthenticated, development mock) |
+| `GET: /users/<entraObjectId>/roles`            | Mock User Profile Service — assigned user roles (valid JWT required, development mock)        |
+| `GET: /roles-definitions/services/<serviceId>` | Mock User Profile Service — role-to-capability definitions (valid JWT required, dev mock)     |
 
 See [docs/mock-user-profile-service.md](./docs/mock-user-profile-service.md) for the full mock contract,
 request/response examples and security limitations.
+
+## Authentication (Microsoft Entra)
+
+The role-lookup endpoints require a valid bearer JWT (signature, algorithm, exact issuer, exact audience,
+`exp`, `nbf`). Two tenants are supported: Entra External ID (`kind: user`) and the workforce tenant
+(`kind: staff`). The principal kind is derived from the verified tenant, never from token claims.
+See [ADR 0001](docs/adr/0001-dual-tenant-entra-jwt-authentication.md).
+
+| Variable                                  | Purpose                                                                  |
+| ----------------------------------------- | ------------------------------------------------------------------------ |
+| `ENTRA_USER_ISSUER`                       | External ID issuer (falls back to deprecated `ENTRA_ISSUER`)             |
+| `ENTRA_USER_AUDIENCE`                     | External ID audience (falls back to deprecated `ENTRA_AUDIENCE`)         |
+| `ENTRA_USER_OIDC_METADATA_URL`            | External ID OIDC discovery URL (falls back to `ENTRA_OIDC_METADATA_URL`) |
+| `ENTRA_STAFF_ISSUER`                      | Workforce issuer; all three staff values together, or none (staff off)   |
+| `ENTRA_STAFF_AUDIENCE`                    | Workforce audience accepted by this service                              |
+| `ENTRA_STAFF_OIDC_METADATA_URL`           | Workforce OIDC discovery URL                                             |
+| `ENTRA_ALLOWED_ALGORITHMS`                | Shared algorithm allow-list, default `RS256`                             |
+| `ENTRA_USER_ID_CLAIM`                     | Stable subject claim (for example `oid`); authentication fails if unset  |
+| `ENTRA_REQUEST_TIMEOUT_MS`                | Metadata/JWKS timeout, default `2000`                                    |
+| `ENTRA_METADATA_REFRESH_INTERVAL_SECONDS` | Per-tenant metadata refresh, default `3600`                              |
+| `ENTRA_MINIMUM_REFRESH_INTERVAL_SECONDS`  | Minimum per-tenant refresh interval, default `60`                        |
+
+Startup fails for partial staff configuration or when both tenants share an issuer. Incomplete user
+configuration never authenticates (fail closed). `POST /identity/token-claims` and `/health` remain anonymous.
 
 ## Development helpers
 

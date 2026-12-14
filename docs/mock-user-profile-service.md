@@ -1,7 +1,8 @@
 # Mock User Profile Service
 
-> This service is a development mock. Its endpoints do not authenticate callers, authorize requests,
-> validate bearer tokens, or verify that token-claims requests originated from Microsoft Entra. It uses
+> This service is a development mock. The role-definitions and user-roles endpoints require a valid
+> Entra JWT (see the README, "Authentication") but apply no role or capability check; `/health` and
+> `/identity/token-claims` do not authenticate callers or verify that token-claims requests originated from Microsoft Entra. It uses
 > manually maintained JSON files, does not connect to a database, and must not be deployed as the
 > production User Profile Service or exposed to the public internet.
 
@@ -60,8 +61,8 @@ No additional configuration is required to exercise the mock endpoints described
 
 ## API
 
-All endpoints below are unauthenticated and perform no strict request validation, consistent with the
-warning at the top of this document.
+`GET /users/{id}/roles` and `GET /roles-definitions/services/{serviceId}` require `Authorization: Bearer <JWT>`
+(401 otherwise). The other endpoints below are unauthenticated.
 
 ### `GET /health`
 
