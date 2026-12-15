@@ -13,7 +13,10 @@
           "capabilityId": "catch-record.create",
           "serviceId": "catch-recording"
         },
-        { "capabilityId": "catch-record.read", "serviceId": "catch-recording" },
+        {
+          "capabilityId": "catch-record.read",
+          "serviceId": "catch-recording"
+        },
         {
           "capabilityId": "catch-record.submit",
           "serviceId": "catch-recording"
@@ -22,7 +25,10 @@
           "capabilityId": "catch-record.update",
           "serviceId": "catch-recording"
         },
-        { "capabilityId": "reference-data.read", "serviceId": "reference-data" }
+        {
+          "capabilityId": "reference-data.read",
+          "serviceId": "reference-data"
+        }
       ]
     },
     {
@@ -35,8 +41,14 @@
           "capabilityId": "catch-record.amend",
           "serviceId": "catch-recording"
         },
-        { "capabilityId": "catch-record.read", "serviceId": "catch-recording" },
-        { "capabilityId": "reference-data.read", "serviceId": "reference-data" }
+        {
+          "capabilityId": "catch-record.read",
+          "serviceId": "catch-recording"
+        },
+        {
+          "capabilityId": "reference-data.read",
+          "serviceId": "reference-data"
+        }
       ]
     },
     {
@@ -45,8 +57,30 @@
       "description": "User permitted to view catch records",
       "enabled": true,
       "capabilities": [
-        { "capabilityId": "catch-record.read", "serviceId": "catch-recording" },
-        { "capabilityId": "reference-data.read", "serviceId": "reference-data" }
+        {
+          "capabilityId": "catch-record.read",
+          "serviceId": "catch-recording"
+        },
+        {
+          "capabilityId": "reference-data.read",
+          "serviceId": "reference-data"
+        }
+      ]
+    },
+    {
+      "roleId": "DataAdmin",
+      "displayName": "Data Admin",
+      "description": "User permitted to read and upload reference data",
+      "enabled": true,
+      "capabilities": [
+        {
+          "capabilityId": "reference-data.read",
+          "serviceId": "reference-data"
+        },
+        {
+          "capabilityId": "reference-data.upload",
+          "serviceId": "reference-data"
+        }
       ]
     }
   ]

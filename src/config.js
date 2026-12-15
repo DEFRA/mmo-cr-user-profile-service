@@ -120,6 +120,14 @@ export const config = convict({
     default: null,
     env: 'HTTP_PROXY'
   },
+  auth: {
+    bypassTokenVerification: {
+      doc: 'TEMPORARY: when true, GET /users/{entraObjectId}/roles and GET /roles-definitions/services/{serviceId} skip bearer token verification. Remove once consumers send tokens.',
+      format: Boolean,
+      default: false,
+      env: 'AUTH_BYPASS_TOKEN_VERIFICATION'
+    }
+  },
   entra: {
     userIssuer: {
       doc: 'External ID (end user) token issuer. Falls back to deprecated ENTRA_ISSUER',

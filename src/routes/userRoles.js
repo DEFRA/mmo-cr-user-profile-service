@@ -1,4 +1,4 @@
-import { authStrategy } from '#/plugins/auth.js'
+import { roleLookupAuth } from '#/plugins/auth.js'
 import { lookupRolesForPrincipal } from '#/services/userRoles/roleLookupService.js'
 
 // Direct mock user-role inspection endpoint. Requires a valid JWT only (PRD F-A.6); the path
@@ -6,7 +6,7 @@ import { lookupRolesForPrincipal } from '#/services/userRoles/roleLookupService.
 export const userRoles = {
   method: 'GET',
   path: '/users/{entraObjectId}/roles',
-  options: { auth: authStrategy },
+  options: { auth: roleLookupAuth() },
   handler: async (request, h) => {
     const { entraObjectId } = request.params
 

@@ -8,6 +8,16 @@ const bearerPattern = /^Bearer ([A-Za-z0-9\-._~+/]+=*)$/
 
 export const authStrategy = 'entra-jwt'
 
+// TEMPORARY: route `auth` option for the role lookup endpoints. Returns `false` (no
+// token verification) only while AUTH_BYPASS_TOKEN_VERIFICATION is true. To restore
+// verification, set the flag to false, or delete this helper and use
+// `{ auth: authStrategy }` on those two routes.
+export function roleLookupAuth(
+  bypass = config.get('auth.bypassTokenVerification')
+) {
+  return bypass ? false : authStrategy
+}
+
 // Registers the `entra-jwt` strategy. Credentials carry only the tenant-derived
 // principal kind and stable subject id; capabilities are never taken from the token.
 export const auth = {
