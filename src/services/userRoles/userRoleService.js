@@ -1,4 +1,10 @@
 import { loadUserRoleAssignments } from '#/services/userRoles/userRoleDataSource.js'
+import { logDebug, logError } from '#/common/helpers/logging/trace-log.js'
+
+const LOG_JOURNEY = 'USER-ROLES'
+const LOG_ENTITY = 'ASSIGNMENTS'
+const SUCCESS = 'SUCCESS'
+const FAILURE = 'FAILURE'
 
 let cachedDocument
 
@@ -37,11 +43,30 @@ export function findRolesForUser(document, entraObjectId) {
  * mock user-role assignment file, along with the document's version metadata.
  */
 export function getRolesForUser(entraObjectId) {
-  const document = getDocument()
+  try {
+    const document = getDocument()
+    const result = {
+      schemaVersion: document.schemaVersion,
+      definitionsVersion: document.definitionsVersion,
+      roles: findRolesForUser(document, entraObjectId)
+    }
 
-  return {
-    schemaVersion: document.schemaVersion,
-    definitionsVersion: document.definitionsVersion,
-    roles: findRolesForUser(document, entraObjectId)
+    logDebug({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'getRolesForUser',
+      message: SUCCESS,
+      data: { roleCount: result.roles.length }
+    })
+    return result
+  } catch (error) {
+    logError({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'getRolesForUser',
+      message: FAILURE,
+      error
+    })
+    throw error
   }
 }

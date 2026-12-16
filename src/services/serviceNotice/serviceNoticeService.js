@@ -3,6 +3,12 @@ import { createHash } from 'node:crypto'
 import { HTTP_UNPROCESSABLE } from '#/common/constants/http-status.js'
 import { apiError } from '#/common/helpers/api-error.js'
 import { recordAuditEvent } from '#/services/audit/auditWriter.js'
+import { logError, logInfo } from '#/common/helpers/logging/trace-log.js'
+
+const LOG_JOURNEY = 'SERVICE-NOTICE'
+const LOG_ENTITY = 'NOTICE'
+const SUCCESS = 'SUCCESS'
+const FAILURE = 'FAILURE'
 
 export const serviceNoticeCollection = 'serviceNotice'
 export const MAX_NOTICE_LENGTH = 500
@@ -57,26 +63,43 @@ export const toAdminNotice = (notice) => ({
 })
 
 async function saveNotice(db, message, actor, action) {
-  const updatedAt = new Date()
-  const notice = {
-    message,
-    updatedAt,
-    updatedBy: { displayName: actor.displayName, roles: actor.roles }
+  try {
+    const updatedAt = new Date()
+    const notice = {
+      message,
+      updatedAt,
+      updatedBy: { displayName: actor.displayName, roles: actor.roles }
+    }
+
+    await db
+      .collection(serviceNoticeCollection)
+      .updateOne({ _id: NOTICE_ID }, { $set: notice }, { upsert: true })
+    await recordAuditEvent(db, {
+      action,
+      recordType: 'service',
+      recordId: RECORD_ID,
+      performedBy: actor,
+      subject: null,
+      details: message ? { message } : {}
+    })
+
+    logInfo({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'saveNotice',
+      message: SUCCESS
+    })
+    return notice
+  } catch (error) {
+    logError({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'saveNotice',
+      message: FAILURE,
+      error
+    })
+    throw error
   }
-
-  await db
-    .collection(serviceNoticeCollection)
-    .updateOne({ _id: NOTICE_ID }, { $set: notice }, { upsert: true })
-  await recordAuditEvent(db, {
-    action,
-    recordType: 'service',
-    recordId: RECORD_ID,
-    performedBy: actor,
-    subject: null,
-    details: message ? { message } : {}
-  })
-
-  return notice
 }
 
 export const setNotice = (db, message, actor) =>

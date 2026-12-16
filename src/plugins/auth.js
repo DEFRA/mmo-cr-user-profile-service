@@ -3,6 +3,12 @@ import Boom from '@hapi/boom'
 import { config } from '#/config.js'
 import { resolveEntraConfig } from '#/services/auth/entraConfig.js'
 import { createEntraTokenValidator } from '#/services/auth/entraTokenValidator.js'
+import { logDebug, logInfo } from '#/common/helpers/logging/trace-log.js'
+
+const LOG_JOURNEY = 'AUTHENTICATION'
+const LOG_ENTITY = 'ACCESS-TOKEN'
+const SUCCESS = 'SUCCESS'
+const DENIED = 'DENIED'
 
 const bearerPattern = /^Bearer ([A-Za-z0-9\-._~+/]+=*)$/
 
@@ -33,17 +39,41 @@ export const auth = {
           const match = bearerPattern.exec(request.headers.authorization ?? '')
 
           if (!match) {
+            logInfo({
+              journey: LOG_JOURNEY,
+              entity: LOG_ENTITY,
+              fn: 'authenticate',
+              message: DENIED,
+              data: { reason: 'BEARER_TOKEN_MISSING', statusCode: 401 },
+              logger: request.logger
+            })
             throw Boom.unauthorized(null, 'Bearer')
           }
 
           try {
             const principal = await validate(match[1])
+            logDebug({
+              journey: LOG_JOURNEY,
+              entity: LOG_ENTITY,
+              fn: 'authenticate',
+              message: SUCCESS,
+              data: { kind: principal.kind },
+              logger: request.logger
+            })
             return h.authenticated({ credentials: principal })
           } catch (error) {
-            request.logger.warn(
-              { category: error.category ?? 'unexpected' },
-              'Access token rejected'
-            )
+            logInfo({
+              journey: LOG_JOURNEY,
+              entity: LOG_ENTITY,
+              fn: 'authenticate',
+              message: DENIED,
+              data: {
+                reason: 'TOKEN_REJECTED',
+                category: error.category ?? 'unexpected',
+                statusCode: 401
+              },
+              logger: request.logger
+            })
             throw Boom.unauthorized(null, 'Bearer')
           }
         }

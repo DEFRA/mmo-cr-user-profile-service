@@ -4,6 +4,12 @@ import { fileURLToPath } from 'node:url'
 import Boom from '@hapi/boom'
 
 import { userRoleAssignmentSchema } from '#/services/userRoles/userRoleSchema.js'
+import { logError, logInfo } from '#/common/helpers/logging/trace-log.js'
+
+const LOG_JOURNEY = 'USER-ROLES'
+const LOG_ENTITY = 'ASSIGNMENTS-FILE'
+const SUCCESS = 'SUCCESS'
+const FAILURE = 'FAILURE'
 
 const defaultDataPath = fileURLToPath(
   new URL('../../data/user-role-assignments.json', import.meta.url)
@@ -41,21 +47,40 @@ export function validateUserRoleAssignmentDocument(document) {
  * Returns an immutable in-memory representation that cannot be mutated by callers.
  */
 export function loadUserRoleAssignments(path = defaultDataPath) {
-  let raw
-
   try {
-    raw = readFileSync(path, 'utf-8')
-  } catch {
-    throw Boom.internal('Mock user-role assignment data could not be read')
+    let raw
+
+    try {
+      raw = readFileSync(path, 'utf-8')
+    } catch {
+      throw Boom.internal('Mock user-role assignment data could not be read')
+    }
+
+    let parsed
+
+    try {
+      parsed = JSON.parse(raw)
+    } catch {
+      throw Boom.internal('Mock user-role assignment data is not valid JSON')
+    }
+
+    const document = validateUserRoleAssignmentDocument(parsed)
+    logInfo({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'loadUserRoleAssignments',
+      message: SUCCESS,
+      data: { itemCount: document.users.length }
+    })
+    return document
+  } catch (error) {
+    logError({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'loadUserRoleAssignments',
+      message: FAILURE,
+      error
+    })
+    throw error
   }
-
-  let parsed
-
-  try {
-    parsed = JSON.parse(raw)
-  } catch {
-    throw Boom.internal('Mock user-role assignment data is not valid JSON')
-  }
-
-  return validateUserRoleAssignmentDocument(parsed)
 }

@@ -7,6 +7,12 @@ import {
   catchRecordRoleNames,
   findLinksForUser
 } from '#/services/vesselLinks/vesselLinkService.js'
+import { logDebug, logError } from '#/common/helpers/logging/trace-log.js'
+
+const LOG_JOURNEY = 'ROLE-LOOKUP'
+const LOG_ENTITY = 'USER-ROLES'
+const SUCCESS = 'SUCCESS'
+const FAILURE = 'FAILURE'
 
 // Non-empty vessel placeholder for staff roles; ignored when mapping capabilities
 export const staffVesselPlaceholder = 'admin'
@@ -18,7 +24,7 @@ export const staffVesselPlaceholder = 'admin'
  * response additionally carries principal details and the combined capability
  * list. Unknown identifiers still yield an empty role list.
  */
-export async function lookupRolesForPrincipal(db, entraObjectId) {
+async function resolvePrincipalRoles(db, entraObjectId) {
   const { schemaVersion, definitionsVersion, roles } =
     getRolesForUser(entraObjectId)
   const base = { schemaVersion, definitionsVersion, userId: entraObjectId }
@@ -64,6 +70,29 @@ export async function lookupRolesForPrincipal(db, entraObjectId) {
     displayName: staff.displayName,
     status: staff.status,
     capabilities: staff.capabilities
+  }
+}
+
+export async function lookupRolesForPrincipal(db, entraObjectId) {
+  try {
+    const result = await resolvePrincipalRoles(db, entraObjectId)
+    logDebug({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'lookupRolesForPrincipal',
+      message: SUCCESS,
+      data: { roleCount: result.roles.length, kind: result.kind ?? 'mock' }
+    })
+    return result
+  } catch (error) {
+    logError({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'lookupRolesForPrincipal',
+      message: FAILURE,
+      error
+    })
+    throw error
   }
 }
 

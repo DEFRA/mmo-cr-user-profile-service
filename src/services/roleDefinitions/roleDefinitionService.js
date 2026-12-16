@@ -1,4 +1,10 @@
 import { loadRoleDefinitions } from '#/services/roleDefinitions/roleDefinitionDataSource.js'
+import { logDebug, logError } from '#/common/helpers/logging/trace-log.js'
+
+const LOG_JOURNEY = 'ROLE-DEFINITIONS'
+const LOG_ENTITY = 'DEFINITIONS'
+const SUCCESS = 'SUCCESS'
+const FAILURE = 'FAILURE'
 
 let cachedDocument
 
@@ -43,12 +49,31 @@ export function findRoleDefinitionsForService(document, serviceId) {
  * committed mock role-definitions file, along with version metadata.
  */
 export function getRoleDefinitionsForService(serviceId) {
-  const document = getDocument()
+  try {
+    const document = getDocument()
+    const result = {
+      schemaVersion: document.schemaVersion,
+      definitionsVersion: document.definitionsVersion,
+      updatedAt: document.updatedAt,
+      roles: findRoleDefinitionsForService(document, serviceId)
+    }
 
-  return {
-    schemaVersion: document.schemaVersion,
-    definitionsVersion: document.definitionsVersion,
-    updatedAt: document.updatedAt,
-    roles: findRoleDefinitionsForService(document, serviceId)
+    logDebug({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'getRoleDefinitionsForService',
+      message: SUCCESS,
+      data: { roleCount: result.roles.length }
+    })
+    return result
+  } catch (error) {
+    logError({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'getRoleDefinitionsForService',
+      message: FAILURE,
+      error
+    })
+    throw error
   }
 }

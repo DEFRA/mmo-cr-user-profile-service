@@ -342,6 +342,26 @@ NO_PROXY=...
 
 No additional proxy configuration is required in the service.
 
+## Logging
+
+Significant functions log through `src/common/helpers/logging/trace-log.js` (`logInfo`, `logWarn`, `logDebug`,
+`logError`), which writes bracketed messages `[JOURNEY][REFERENCE][ENTITY][JS_FUNCTION][MESSAGE][extra...]`, for example:
+
+```js
+logInfo({
+  journey: 'USER-PROFILE',
+  entity: 'USER',
+  fn: 'amendUser',
+  message: 'SUCCESS',
+  data: { version: 3 }
+})
+// [USER-PROFILE][USER][amendUser][SUCCESS][{"version":3}]
+```
+
+This service holds personal data: only outcomes, counts, versions, status codes and durations are logged. Never log
+names, emails, phone numbers, addresses, user/subject ids, role or vessel ids, request bodies, tokens or Mongo
+filters/updates. See [ADR 0004](docs/adr/0004-structured-traceable-log-message-format.md).
+
 ## Docker
 
 Build:

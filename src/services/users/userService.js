@@ -13,6 +13,23 @@ import {
   validateAmendUser,
   validateCreateUser
 } from '#/services/users/userValidation.js'
+import {
+  logDebug,
+  logError,
+  logInfo
+} from '#/common/helpers/logging/trace-log.js'
+
+const LOG_JOURNEY = 'USER-PROFILE'
+const LOG_ENTITY = 'USER'
+const SUCCESS = 'SUCCESS'
+const FAILURE = 'FAILURE'
+
+const trace = (level, fn, message, fields) =>
+  level({ journey: LOG_JOURNEY, entity: LOG_ENTITY, fn, message, ...fields })
+
+import { toListItem } from '#/services/users/userRepresentation.js'
+
+export { toUserRepresentation } from '#/services/users/userRepresentation.js'
 
 export const usersCollection = 'users'
 const countersCollection = 'counters'
@@ -79,127 +96,89 @@ const emailInUse = () =>
     ]
   )
 
-// A sent invitation whose expiry has passed reads as expired without a background job
-const effectiveInvitationStatus = ({ status, expiresAt }) =>
-  status === 'sent' && expiresAt && expiresAt <= new Date() ? 'expired' : status
-
-/**
- * Applies contact-detail protection (PRD U-5): callers without the capability
- * receive null email, telephone and invitation recipient and a restriction flag.
- */
-export function toUserRepresentation(user, { canSeeContact }) {
-  const representation = {
-    id: user.id,
-    userNumber: user.userNumber,
-    fullName: user.fullName,
-    email: canSeeContact ? user.email : null,
-    telephone: canSeeContact ? user.telephone : null,
-    address: user.address,
-    administration: user.administration,
-    assistedDigital: user.assistedDigital,
-    status: user.status,
-    previousStatus: user.previousStatus,
-    channel: user.channel,
-    createdAt: user.createdAt,
-    createdBy: user.createdBy,
-    invitation: {
-      status: effectiveInvitationStatus(user.invitation),
-      sentAt: user.invitation.sentAt,
-      sentTo: canSeeContact ? user.invitation.sentTo : null,
-      expiresAt: user.invitation.expiresAt
-    },
-    identity: user.identity
-      ? { provider: user.identity.provider, linkedAt: user.identity.linkedAt }
-      : null,
-    version: user.version,
-    updatedAt: user.updatedAt
-  }
-
-  return canSeeContact
-    ? representation
-    : { ...representation, contactDetailsRestricted: true }
-}
-
-function toListItem(user, { canSeeContact, view }) {
-  if (view === 'lookup') {
-    return {
-      id: user.id,
-      userNumber: user.userNumber,
-      fullName: user.fullName,
-      status: user.status
-    }
-  }
-
-  const item = {
-    id: user.id,
-    userNumber: user.userNumber,
-    fullName: user.fullName,
-    email: canSeeContact ? user.email : null,
-    telephone: canSeeContact ? user.telephone : null,
-    administration: user.administration,
-    status: user.status,
-    assistedDigital: user.assistedDigital,
-    channel: user.channel,
-    createdAt: user.createdAt
-  }
-
-  return canSeeContact ? item : { ...item, contactDetailsRestricted: true }
-}
-
 export async function createUser(db, payload, actor) {
-  const input = validateCreateUser(payload)
-  const now = new Date()
-  const user = {
-    id: randomUUID(),
-    userNumber: await nextUserNumber(db),
-    fullName: input.fullName,
-    nameSearch: input.fullName.toLowerCase(),
-    email: input.email,
-    emailLower: input.email ? input.email.toLowerCase() : null,
-    telephone: input.telephone,
-    telephoneSearch: input.telephone ? stripSpaces(input.telephone) : null,
-    address: input.address,
-    administration: input.administration,
-    assistedDigital: input.assistedDigital,
-    status: 'created',
-    previousStatus: null,
-    channel: input.channel,
-    createdAt: now,
-    createdBy: actor,
-    invitation: { status: 'none', sentAt: null, sentTo: null, expiresAt: null },
-    identity: null,
-    version: 1,
-    updatedAt: now
-  }
-
   try {
-    await db.collection(usersCollection).insertOne({ ...user })
-  } catch (error) {
-    if (error.code === MONGO_DUPLICATE_KEY) {
-      throw emailInUse()
+    const input = validateCreateUser(payload)
+    const now = new Date()
+    const user = {
+      id: randomUUID(),
+      userNumber: await nextUserNumber(db),
+      fullName: input.fullName,
+      nameSearch: input.fullName.toLowerCase(),
+      email: input.email,
+      emailLower: input.email ? input.email.toLowerCase() : null,
+      telephone: input.telephone,
+      telephoneSearch: input.telephone ? stripSpaces(input.telephone) : null,
+      address: input.address,
+      administration: input.administration,
+      assistedDigital: input.assistedDigital,
+      status: 'created',
+      previousStatus: null,
+      channel: input.channel,
+      createdAt: now,
+      createdBy: actor,
+      invitation: {
+        status: 'none',
+        sentAt: null,
+        sentTo: null,
+        expiresAt: null
+      },
+      identity: null,
+      version: 1,
+      updatedAt: now
     }
+
+    try {
+      await db.collection(usersCollection).insertOne({ ...user })
+    } catch (error) {
+      if (error.code === MONGO_DUPLICATE_KEY) {
+        throw emailInUse()
+      }
+      throw error
+    }
+
+    await recordAuditEvent(db, {
+      action: 'USER_CREATED',
+      recordType: 'user',
+      recordId: user.id,
+      performedBy: actor,
+      subject: { userId: user.id }
+    })
+
+    trace(logInfo, 'createUser', SUCCESS, { data: { version: user.version } })
+    return user
+  } catch (error) {
+    trace(logError, 'createUser', FAILURE, { error })
     throw error
   }
-
-  await recordAuditEvent(db, {
-    action: 'USER_CREATED',
-    recordType: 'user',
-    recordId: user.id,
-    performedBy: actor,
-    subject: { userId: user.id }
-  })
-
-  return user
 }
 
 export async function findUserById(db, userId) {
-  return db.collection(usersCollection).findOne({ id: userId }, { projection })
+  try {
+    const user = await db
+      .collection(usersCollection)
+      .findOne({ id: userId }, { projection })
+    trace(logDebug, 'findUserById', SUCCESS, { data: { found: Boolean(user) } })
+    return user
+  } catch (error) {
+    trace(logError, 'findUserById', FAILURE, { error })
+    throw error
+  }
 }
 
 export async function findUserBySubject(db, subjectId) {
-  return db
-    .collection(usersCollection)
-    .findOne({ 'identity.subjectId': subjectId }, { projection })
+  try {
+    const user = await db
+      .collection(usersCollection)
+      .findOne({ 'identity.subjectId': subjectId }, { projection })
+    trace(logDebug, 'findUserBySubject', SUCCESS, {
+      data: { found: Boolean(user) }
+    })
+    return user
+  } catch (error) {
+    trace(logError, 'findUserBySubject', FAILURE, { error })
+    throw error
+  }
 }
 
 export async function getRequiredUser(db, userId) {
@@ -272,49 +251,57 @@ function buildSort(sort) {
 }
 
 export async function listUsers(db, query, { canSeeContact }) {
-  const collection = db.collection(usersCollection)
-  const view = query.view ?? 'full'
-  let filter
-  let page = query.page ?? 1
-  let pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE
+  try {
+    const collection = db.collection(usersCollection)
+    const view = query.view ?? 'full'
+    let filter
+    let page = query.page ?? 1
+    let pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE
 
-  if (query.ids) {
-    const ids = [...new Set(query.ids)]
-    if (ids.length > MAX_IDS) {
-      throw apiError(
-        HTTP_UNPROCESSABLE,
-        'VALIDATION_FAILED',
-        'The request is not valid',
-        [{ field: 'ids', code: 'INVALID_FORMAT', message: 'Too many ids' }]
-      )
+    if (query.ids) {
+      const ids = [...new Set(query.ids)]
+      if (ids.length > MAX_IDS) {
+        throw apiError(
+          HTTP_UNPROCESSABLE,
+          'VALIDATION_FAILED',
+          'The request is not valid',
+          [{ field: 'ids', code: 'INVALID_FORMAT', message: 'Too many ids' }]
+        )
+      }
+      filter = { id: { $in: ids } }
+      page = 1
+      pageSize = MAX_IDS
+    } else {
+      filter = await buildListFilter(db, query, canSeeContact)
     }
-    filter = { id: { $in: ids } }
-    page = 1
-    pageSize = MAX_IDS
-  } else {
-    filter = await buildListFilter(db, query, canSeeContact)
-  }
 
-  const [users, totalItems] = await Promise.all([
-    collection
-      .find(filter, { projection })
-      .sort(buildSort(query.sort ?? '-createdAt'))
-      .skip((page - 1) * pageSize)
-      .limit(pageSize)
-      .toArray(),
-    collection.countDocuments(filter)
-  ])
+    const [users, totalItems] = await Promise.all([
+      collection
+        .find(filter, { projection })
+        .sort(buildSort(query.sort ?? '-createdAt'))
+        .skip((page - 1) * pageSize)
+        .limit(pageSize)
+        .toArray(),
+      collection.countDocuments(filter)
+    ])
 
-  return {
-    items: users.map((user) => toListItem(user, { canSeeContact, view })),
-    page,
-    pageSize,
-    totalItems,
-    totalPages: Math.ceil(totalItems / pageSize)
+    trace(logDebug, 'listUsers', SUCCESS, {
+      data: { count: users.length, totalItems }
+    })
+    return {
+      items: users.map((user) => toListItem(user, { canSeeContact, view })),
+      page,
+      pageSize,
+      totalItems,
+      totalPages: Math.ceil(totalItems / pageSize)
+    }
+  } catch (error) {
+    trace(logError, 'listUsers', FAILURE, { error })
+    throw error
   }
 }
 
-export async function amendUser(
+async function applyUserAmendment(
   db,
   userId,
   payload,
@@ -383,6 +370,17 @@ export async function amendUser(
   return result
 }
 
+export async function amendUser(db, userId, payload, options) {
+  try {
+    const result = await applyUserAmendment(db, userId, payload, options)
+    trace(logInfo, 'amendUser', SUCCESS, { data: { version: result.version } })
+    return result
+  } catch (error) {
+    trace(logError, 'amendUser', FAILURE, { error })
+    throw error
+  }
+}
+
 export function staleVersion() {
   return apiError(
     HTTP_PRECONDITION_FAILED,
@@ -416,58 +414,75 @@ async function transitionUser(db, userId, { from, set, action, actor }) {
 
 /** Deactivates a user (idempotent), retaining all data and revoking pending invitations. */
 export async function deactivateUser(db, userId, { actor }) {
-  const user = await getRequiredUser(db, userId)
+  try {
+    const user = await getRequiredUser(db, userId)
 
-  if (user.status === 'deactivated') {
-    return user
+    if (user.status === 'deactivated') {
+      return user
+    }
+
+    await db
+      .collection('invitations')
+      .updateMany(
+        { userId, status: 'pending' },
+        { $set: { status: 'revoked' } }
+      )
+
+    const set = { status: 'deactivated', previousStatus: user.status }
+    if (user.invitation.status === 'sent') {
+      set['invitation.status'] = 'revoked'
+    }
+
+    const updated = await transitionUser(db, userId, {
+      from: { status: user.status },
+      set,
+      action: 'USER_DEACTIVATED',
+      actor
+    })
+
+    // A concurrent change won; report the current state
+    trace(logInfo, 'deactivateUser', SUCCESS)
+    return updated ?? getRequiredUser(db, userId)
+  } catch (error) {
+    trace(logError, 'deactivateUser', FAILURE, { error })
+    throw error
   }
-
-  await db
-    .collection('invitations')
-    .updateMany({ userId, status: 'pending' }, { $set: { status: 'revoked' } })
-
-  const set = { status: 'deactivated', previousStatus: user.status }
-  if (user.invitation.status === 'sent') {
-    set['invitation.status'] = 'revoked'
-  }
-
-  const updated = await transitionUser(db, userId, {
-    from: { status: user.status },
-    set,
-    action: 'USER_DEACTIVATED',
-    actor
-  })
-
-  // A concurrent change won; report the current state
-  return updated ?? getRequiredUser(db, userId)
 }
 
 /** Restores the status held before deactivation (default accepted). */
 export async function reactivateUser(db, userId, { actor }) {
-  const user = await getRequiredUser(db, userId)
+  try {
+    const user = await getRequiredUser(db, userId)
 
-  if (user.status !== 'deactivated') {
-    throw apiError(
-      HTTP_CONFLICT,
-      'USER_NOT_DEACTIVATED',
-      'The user is not deactivated'
-    )
+    if (user.status !== 'deactivated') {
+      throw apiError(
+        HTTP_CONFLICT,
+        'USER_NOT_DEACTIVATED',
+        'The user is not deactivated'
+      )
+    }
+
+    const updated = await transitionUser(db, userId, {
+      from: { status: 'deactivated' },
+      set: { status: user.previousStatus ?? 'accepted', previousStatus: null },
+      action: 'USER_REACTIVATED',
+      actor
+    })
+
+    if (!updated) {
+      throw apiError(
+        HTTP_CONFLICT,
+        'USER_NOT_DEACTIVATED',
+        'The user is not deactivated'
+      )
+    }
+
+    trace(logInfo, 'reactivateUser', SUCCESS, {
+      data: { version: updated.version }
+    })
+    return updated
+  } catch (error) {
+    trace(logError, 'reactivateUser', FAILURE, { error })
+    throw error
   }
-
-  const updated = await transitionUser(db, userId, {
-    from: { status: 'deactivated' },
-    set: { status: user.previousStatus ?? 'accepted', previousStatus: null },
-    action: 'USER_REACTIVATED',
-    actor
-  })
-
-  if (!updated) {
-    throw apiError(
-      HTTP_CONFLICT,
-      'USER_NOT_DEACTIVATED',
-      'The user is not deactivated'
-    )
-  }
-
-  return updated
 }

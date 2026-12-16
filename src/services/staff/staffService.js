@@ -13,6 +13,16 @@ import {
   findAdminRolesByKeys,
   unionCapabilities
 } from '#/services/staff/adminRoleService.js'
+import {
+  logDebug,
+  logError,
+  logInfo
+} from '#/common/helpers/logging/trace-log.js'
+
+const LOG_JOURNEY = 'STAFF-ADMIN'
+const LOG_ENTITY = 'STAFF'
+const SUCCESS = 'SUCCESS'
+const FAILURE = 'FAILURE'
 
 const collectionName = 'staff'
 const projection = { _id: 0 }
@@ -92,7 +102,7 @@ async function getRequiredStaff(db, id) {
  * principal with the deduplicated union of capabilities across assigned roles.
  * Capabilities are never taken from token claims.
  */
-export async function resolveStaffPrincipal(db, { subjectId, email }) {
+async function findStaffPrincipal(db, { subjectId, email }) {
   const collection = db.collection(collectionName)
   let staff = await collection.findOne(
     { 'identity.subjectId': subjectId },
@@ -142,48 +152,93 @@ export async function resolveStaffPrincipal(db, { subjectId, email }) {
   }
 }
 
+export async function resolveStaffPrincipal(db, principal) {
+  try {
+    const staff = await findStaffPrincipal(db, principal)
+    logDebug({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'resolveStaffPrincipal',
+      message: SUCCESS
+    })
+    return staff
+  } catch (error) {
+    logError({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'resolveStaffPrincipal',
+      message: FAILURE,
+      error
+    })
+    throw error
+  }
+}
+
 export async function createStaff(
   db,
   { email, displayName, roleKeys },
   actor = systemActor
 ) {
-  await assertRoleKeysAreValid(db, roleKeys)
-
-  const now = new Date()
-  const staff = {
-    id: randomUUID(),
-    displayName: displayName.trim(),
-    email: normaliseEmail(email),
-    roleKeys,
-    status: 'active',
-    identity: null,
-    createdAt: now,
-    updatedAt: now
-  }
-
   try {
-    await db.collection(collectionName).insertOne({ ...staff })
-  } catch (error) {
-    if (error.code === MONGO_DUPLICATE_KEY) {
-      throw apiError(
-        HTTP_CONFLICT,
-        'ALREADY_IN_USE',
-        'This email address is already registered',
-        [{ field: 'email', code: 'ALREADY_IN_USE', message: 'Already in use' }]
-      )
+    await assertRoleKeysAreValid(db, roleKeys)
+
+    const now = new Date()
+    const staff = {
+      id: randomUUID(),
+      displayName: displayName.trim(),
+      email: normaliseEmail(email),
+      roleKeys,
+      status: 'active',
+      identity: null,
+      createdAt: now,
+      updatedAt: now
     }
+
+    try {
+      await db.collection(collectionName).insertOne({ ...staff })
+    } catch (error) {
+      if (error.code === MONGO_DUPLICATE_KEY) {
+        throw apiError(
+          HTTP_CONFLICT,
+          'ALREADY_IN_USE',
+          'This email address is already registered',
+          [
+            {
+              field: 'email',
+              code: 'ALREADY_IN_USE',
+              message: 'Already in use'
+            }
+          ]
+        )
+      }
+      throw error
+    }
+
+    await recordAuditEvent(db, {
+      action: 'STAFF_PROVISIONED',
+      recordType: 'staff',
+      recordId: staff.id,
+      performedBy: actor,
+      subject: { staffId: staff.id, roleKeys }
+    })
+
+    logInfo({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'createStaff',
+      message: SUCCESS
+    })
+    return staff
+  } catch (error) {
+    logError({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'createStaff',
+      message: FAILURE,
+      error
+    })
     throw error
   }
-
-  await recordAuditEvent(db, {
-    action: 'STAFF_PROVISIONED',
-    recordType: 'staff',
-    recordId: staff.id,
-    performedBy: actor,
-    subject: { staffId: staff.id, roleKeys }
-  })
-
-  return staff
 }
 
 export async function listStaff(db, { page, pageSize }) {
@@ -220,59 +275,93 @@ function assertNotSelf(actor, id) {
 }
 
 export async function replaceStaffRoles(db, id, roleKeys, actor) {
-  assertNotSelf(actor, id)
-  const existing = await getRequiredStaff(db, id)
-  await assertRoleKeysAreValid(db, roleKeys)
+  try {
+    assertNotSelf(actor, id)
+    const existing = await getRequiredStaff(db, id)
+    await assertRoleKeysAreValid(db, roleKeys)
 
-  const updated = await db
-    .collection(collectionName)
-    .findOneAndUpdate(
-      { id },
-      { $set: { roleKeys, updatedAt: new Date() } },
-      { returnDocument: 'after', projection }
-    )
+    const updated = await db
+      .collection(collectionName)
+      .findOneAndUpdate(
+        { id },
+        { $set: { roleKeys, updatedAt: new Date() } },
+        { returnDocument: 'after', projection }
+      )
 
-  await recordAuditEvent(db, {
-    action: 'STAFF_ROLE_CHANGED',
-    recordType: 'staff',
-    recordId: id,
-    performedBy: actor,
-    subject: { staffId: id, previousRoleKeys: existing.roleKeys, roleKeys }
-  })
+    await recordAuditEvent(db, {
+      action: 'STAFF_ROLE_CHANGED',
+      recordType: 'staff',
+      recordId: id,
+      performedBy: actor,
+      subject: { staffId: id, previousRoleKeys: existing.roleKeys, roleKeys }
+    })
 
-  return updated
+    logInfo({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'replaceStaffRoles',
+      message: SUCCESS
+    })
+    return updated
+  } catch (error) {
+    logError({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'replaceStaffRoles',
+      message: FAILURE,
+      error
+    })
+    throw error
+  }
 }
 
 async function changeStatus(db, id, actor, { from, to, action }) {
-  assertNotSelf(actor, id)
+  try {
+    assertNotSelf(actor, id)
 
-  // Guarded atomic update: only the expected current status transitions
-  const updated = await db
-    .collection(collectionName)
-    .findOneAndUpdate(
-      { id, status: from },
-      { $set: { status: to, updatedAt: new Date() } },
-      { returnDocument: 'after', projection }
-    )
+    // Guarded atomic update: only the expected current status transitions
+    const updated = await db
+      .collection(collectionName)
+      .findOneAndUpdate(
+        { id, status: from },
+        { $set: { status: to, updatedAt: new Date() } },
+        { returnDocument: 'after', projection }
+      )
 
-  if (!updated) {
-    await getRequiredStaff(db, id)
-    throw apiError(
-      HTTP_CONFLICT,
-      'INVALID_STATE',
-      `Staff member is not ${from}`
-    )
+    if (!updated) {
+      await getRequiredStaff(db, id)
+      throw apiError(
+        HTTP_CONFLICT,
+        'INVALID_STATE',
+        `Staff member is not ${from}`
+      )
+    }
+
+    await recordAuditEvent(db, {
+      action,
+      recordType: 'staff',
+      recordId: id,
+      performedBy: actor,
+      subject: { staffId: id }
+    })
+
+    logInfo({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'changeStatus',
+      message: SUCCESS
+    })
+    return updated
+  } catch (error) {
+    logError({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'changeStatus',
+      message: FAILURE,
+      error
+    })
+    throw error
   }
-
-  await recordAuditEvent(db, {
-    action,
-    recordType: 'staff',
-    recordId: id,
-    performedBy: actor,
-    subject: { staffId: id }
-  })
-
-  return updated
 }
 
 export const deactivateStaff = (db, id, actor) =>

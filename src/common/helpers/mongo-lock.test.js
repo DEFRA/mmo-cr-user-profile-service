@@ -9,7 +9,7 @@ describe('Lock Functions', () => {
       lock: vi.fn()
     }
     logger = {
-      error: vi.fn()
+      warn: vi.fn()
     }
   })
 
@@ -23,11 +23,11 @@ describe('Lock Functions', () => {
       const result = await acquireLock(locker, resource, logger)
 
       expect(result).toEqual(mockLock)
-      expect(logger.error).not.toHaveBeenCalled()
+      expect(logger.warn).not.toHaveBeenCalled()
       expect(locker.lock).toHaveBeenCalledWith(resource)
     })
 
-    test('should log error and return null if lock cannot be acquired', async () => {
+    test('should log a warning and return null if lock cannot be acquired', async () => {
       const resource = 'testResource'
 
       locker.lock.mockResolvedValue(null) // Mocking lock method to resolve to null
@@ -35,8 +35,8 @@ describe('Lock Functions', () => {
       const result = await acquireLock(locker, resource, logger)
 
       expect(result).toBeNull()
-      expect(logger.error).toHaveBeenCalledWith(
-        `Failed to acquire lock for ${resource}`
+      expect(logger.warn).toHaveBeenCalledWith(
+        '[LOCKING][MONGO-LOCK][acquireLock][NOT-ACQUIRED]'
       )
       expect(locker.lock).toHaveBeenCalledWith(resource)
     })

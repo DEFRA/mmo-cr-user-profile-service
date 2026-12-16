@@ -20,6 +20,12 @@ import {
   toUserRepresentation
 } from '#/services/users/userService.js'
 import { administrations } from '#/services/users/userValidation.js'
+import { logError, logInfo } from '#/common/helpers/logging/trace-log.js'
+
+const LOG_JOURNEY = 'USER-PROFILE-API'
+const LOG_ENTITY = 'USER'
+const SUCCESS = 'SUCCESS'
+const FAILURE = 'FAILURE'
 
 export const userCapabilities = {
   read: 'user-profile.users.read',
@@ -110,28 +116,48 @@ export const users = [
       }
     ),
     handler: async (request, h) => {
-      const actor = toActorSnapshot(request.app.staff)
-      let user = await createUser(request.db, request.payload, actor)
+      try {
+        const actor = toActorSnapshot(request.app.staff)
+        let user = await createUser(request.db, request.payload, actor)
 
-      if (user.email) {
-        user = await issueInvitation(
-          request.db,
-          invitationContext(request, actor),
-          user
+        if (user.email) {
+          user = await issueInvitation(
+            request.db,
+            invitationContext(request, actor),
+            user
+          )
+        }
+        const representation = toUserRepresentation(user, {
+          canSeeContact: canSeeContact(request)
+        })
+
+        logInfo({
+          journey: LOG_JOURNEY,
+          entity: LOG_ENTITY,
+          fn: 'createUserHandler',
+          message: SUCCESS,
+          data: { statusCode: HTTP_CREATED },
+          logger: request.logger
+        })
+        return withCaching(
+          h
+            .response(representation)
+            .code(HTTP_CREATED)
+            .header('Location', `/v1/users/${user.id}`)
+            .header('ETag', etag(user.version)),
+          !canSeeContact(request)
         )
+      } catch (error) {
+        logError({
+          journey: LOG_JOURNEY,
+          entity: LOG_ENTITY,
+          fn: 'createUserHandler',
+          message: FAILURE,
+          error,
+          logger: request.logger
+        })
+        throw error
       }
-      const representation = toUserRepresentation(user, {
-        canSeeContact: canSeeContact(request)
-      })
-
-      return withCaching(
-        h
-          .response(representation)
-          .code(HTTP_CREATED)
-          .header('Location', `/v1/users/${user.id}`)
-          .header('ETag', etag(user.version)),
-        !canSeeContact(request)
-      )
     }
   },
   {
@@ -139,11 +165,30 @@ export const users = [
     path: '/v1/users',
     options: protectedRoute(userCapabilities.read, { query: listQuery }),
     handler: async (request, h) => {
-      const result = await listUsers(request.db, request.query, {
-        canSeeContact: canSeeContact(request)
-      })
+      try {
+        const result = await listUsers(request.db, request.query, {
+          canSeeContact: canSeeContact(request)
+        })
 
-      return withCaching(h.response(result), !canSeeContact(request))
+        logInfo({
+          journey: LOG_JOURNEY,
+          entity: LOG_ENTITY,
+          fn: 'listUsersHandler',
+          message: SUCCESS,
+          logger: request.logger
+        })
+        return withCaching(h.response(result), !canSeeContact(request))
+      } catch (error) {
+        logError({
+          journey: LOG_JOURNEY,
+          entity: LOG_ENTITY,
+          fn: 'listUsersHandler',
+          message: FAILURE,
+          error,
+          logger: request.logger
+        })
+        throw error
+      }
     }
   },
   {
@@ -151,18 +196,37 @@ export const users = [
     path: '/v1/users/{userId}',
     options: protectedRoute(userCapabilities.read, { params: userIdParams }),
     handler: async (request, h) => {
-      const user = await getRequiredUser(request.db, request.params.userId)
+      try {
+        const user = await getRequiredUser(request.db, request.params.userId)
 
-      return withCaching(
-        h
-          .response(
-            toUserRepresentation(user, {
-              canSeeContact: canSeeContact(request)
-            })
-          )
-          .header('ETag', etag(user.version)),
-        !canSeeContact(request)
-      )
+        logInfo({
+          journey: LOG_JOURNEY,
+          entity: LOG_ENTITY,
+          fn: 'getUserHandler',
+          message: SUCCESS,
+          logger: request.logger
+        })
+        return withCaching(
+          h
+            .response(
+              toUserRepresentation(user, {
+                canSeeContact: canSeeContact(request)
+              })
+            )
+            .header('ETag', etag(user.version)),
+          !canSeeContact(request)
+        )
+      } catch (error) {
+        logError({
+          journey: LOG_JOURNEY,
+          entity: LOG_ENTITY,
+          fn: 'getUserHandler',
+          message: FAILURE,
+          error,
+          logger: request.logger
+        })
+        throw error
+      }
     }
   },
   {
@@ -173,37 +237,56 @@ export const users = [
       { params: userIdParams, payload: bodyObject }
     ),
     handler: async (request, h) => {
-      const { capabilities } = request.app.staff
+      try {
+        const { capabilities } = request.app.staff
 
-      // Restricted (FDST) amendment is undefined in the PRD (R-4.5): fail closed
-      if (!capabilities.includes(userCapabilities.manage)) {
-        throw apiError(
-          HTTP_FORBIDDEN,
-          'ROLE_NOT_PERMITTED',
-          'Restricted amendment is not available for this role'
-        )
-      }
-
-      const user = await amendUser(
-        request.db,
-        request.params.userId,
-        request.payload,
-        {
-          expectedVersion: parseIfMatch(request.headers['if-match']),
-          actor: toActorSnapshot(request.app.staff)
-        }
-      )
-
-      return withCaching(
-        h
-          .response(
-            toUserRepresentation(user, {
-              canSeeContact: canSeeContact(request)
-            })
+        // Restricted (FDST) amendment is undefined in the PRD (R-4.5): fail closed
+        if (!capabilities.includes(userCapabilities.manage)) {
+          throw apiError(
+            HTTP_FORBIDDEN,
+            'ROLE_NOT_PERMITTED',
+            'Restricted amendment is not available for this role'
           )
-          .header('ETag', etag(user.version)),
-        !canSeeContact(request)
-      )
+        }
+
+        const user = await amendUser(
+          request.db,
+          request.params.userId,
+          request.payload,
+          {
+            expectedVersion: parseIfMatch(request.headers['if-match']),
+            actor: toActorSnapshot(request.app.staff)
+          }
+        )
+
+        logInfo({
+          journey: LOG_JOURNEY,
+          entity: LOG_ENTITY,
+          fn: 'amendUserHandler',
+          message: SUCCESS,
+          logger: request.logger
+        })
+        return withCaching(
+          h
+            .response(
+              toUserRepresentation(user, {
+                canSeeContact: canSeeContact(request)
+              })
+            )
+            .header('ETag', etag(user.version)),
+          !canSeeContact(request)
+        )
+      } catch (error) {
+        logError({
+          journey: LOG_JOURNEY,
+          entity: LOG_ENTITY,
+          fn: 'amendUserHandler',
+          message: FAILURE,
+          error,
+          logger: request.logger
+        })
+        throw error
+      }
     }
   }
 ]

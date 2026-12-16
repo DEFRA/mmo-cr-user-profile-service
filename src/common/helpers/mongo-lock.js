@@ -1,8 +1,16 @@
+import { logWarn } from '#/common/helpers/logging/trace-log.js'
+
 export async function acquireLock(locker, resource, logger) {
   const lock = await locker.lock(resource)
   if (!lock) {
     if (logger) {
-      logger.error(`Failed to acquire lock for ${resource}`)
+      logWarn({
+        journey: 'LOCKING',
+        entity: 'MONGO-LOCK',
+        fn: 'acquireLock',
+        message: 'NOT-ACQUIRED',
+        logger
+      })
     }
     return null
   }
