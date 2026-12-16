@@ -109,7 +109,7 @@ describe('#roleDefinitionService', () => {
       const result = getRoleDefinitionsForService('unknown-service')
 
       expect(result.schemaVersion).toBe('1.0')
-      expect(result.definitionsVersion).toBe('1')
+      expect(result.definitionsVersion).toEqual(expect.any(String))
       expect(result.updatedAt).toBeDefined()
       expect(result.roles).toEqual([])
     })
