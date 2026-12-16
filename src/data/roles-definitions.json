@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0",
-  "definitionsVersion": "1",
-  "updatedAt": "2026-11-05T00:00:00Z",
+  "definitionsVersion": "2026-12-16.1",
+  "updatedAt": "2026-12-16T13:00:00Z",
   "roles": [
     {
       "roleId": "Owner",
@@ -79,6 +79,190 @@
         },
         {
           "capabilityId": "reference-data.upload",
+          "serviceId": "reference-data"
+        }
+      ]
+    },
+    {
+      "roleId": "service-manager",
+      "displayName": "Service Manager",
+      "description": "User permitted to read, upload and export reference data",
+      "enabled": true,
+      "capabilities": [
+        {
+          "capabilityId": "reference-data.read",
+          "serviceId": "reference-data"
+        },
+        {
+          "capabilityId": "reference-data.upload",
+          "serviceId": "reference-data"
+        },
+        {
+          "capabilityId": "reference-data.export",
+          "serviceId": "reference-data"
+        },
+        {
+          "capabilityId": "catch-record.admin.read",
+          "serviceId": "catch-recording"
+        },
+        {
+          "capabilityId": "catch-record.admin.read-history",
+          "serviceId": "catch-recording"
+        },
+        {
+          "capabilityId": "catch-record.admin.read-breakdown",
+          "serviceId": "catch-recording"
+        },
+        {
+          "capabilityId": "catch-record.admin.note",
+          "serviceId": "catch-recording"
+        },
+        {
+          "capabilityId": "catch-record.admin.export",
+          "serviceId": "catch-recording"
+        }
+      ]
+    },
+    {
+      "roleId": "full-ops",
+      "displayName": "Full Ops",
+      "description": "User permitted to read, upload and export reference data",
+      "enabled": true,
+      "capabilities": [
+        {
+          "capabilityId": "reference-data.read",
+          "serviceId": "reference-data"
+        },
+        {
+          "capabilityId": "reference-data.upload",
+          "serviceId": "reference-data"
+        },
+        {
+          "capabilityId": "reference-data.export",
+          "serviceId": "reference-data"
+        },
+        {
+          "capabilityId": "catch-record.admin.read",
+          "serviceId": "catch-recording"
+        },
+        {
+          "capabilityId": "catch-record.admin.read-history",
+          "serviceId": "catch-recording"
+        },
+        {
+          "capabilityId": "catch-record.admin.read-breakdown",
+          "serviceId": "catch-recording"
+        },
+        {
+          "capabilityId": "catch-record.admin.note",
+          "serviceId": "catch-recording"
+        },
+        {
+          "capabilityId": "catch-record.admin.amend",
+          "serviceId": "catch-recording"
+        },
+        {
+          "capabilityId": "catch-record.admin.export",
+          "serviceId": "catch-recording"
+        }
+      ]
+    },
+    {
+      "roleId": "fishing-vessel-licensing",
+      "displayName": "Fishing Vessel Licensing",
+      "description": "User permitted to read and export reference data",
+      "enabled": true,
+      "capabilities": [
+        {
+          "capabilityId": "reference-data.read",
+          "serviceId": "reference-data"
+        },
+        {
+          "capabilityId": "reference-data.export",
+          "serviceId": "reference-data"
+        }
+      ]
+    },
+    {
+      "roleId": "compliance",
+      "displayName": "Compliance",
+      "description": "User permitted to read and export reference data",
+      "enabled": true,
+      "capabilities": [
+        {
+          "capabilityId": "reference-data.read",
+          "serviceId": "reference-data"
+        },
+        {
+          "capabilityId": "reference-data.export",
+          "serviceId": "reference-data"
+        }
+      ]
+    },
+    {
+      "roleId": "compliance-with-licensing",
+      "displayName": "Compliance with Licensing",
+      "description": "User permitted to read and export reference data",
+      "enabled": true,
+      "capabilities": [
+        {
+          "capabilityId": "reference-data.read",
+          "serviceId": "reference-data"
+        },
+        {
+          "capabilityId": "reference-data.export",
+          "serviceId": "reference-data"
+        }
+      ]
+    },
+    {
+      "roleId": "helpline",
+      "displayName": "Helpline",
+      "description": "User permitted to read reference data",
+      "enabled": true,
+      "capabilities": [
+        {
+          "capabilityId": "reference-data.read",
+          "serviceId": "reference-data"
+        },
+        {
+          "capabilityId": "catch-record.admin.read",
+          "serviceId": "catch-recording"
+        },
+        {
+          "capabilityId": "catch-record.admin.read-history",
+          "serviceId": "catch-recording"
+        },
+        {
+          "capabilityId": "catch-record.admin.note",
+          "serviceId": "catch-recording"
+        },
+        {
+          "capabilityId": "catch-record.admin.amend",
+          "serviceId": "catch-recording"
+        }
+      ]
+    },
+    {
+      "roleId": "other-operations",
+      "displayName": "Other Operations",
+      "description": "User permitted to read reference data",
+      "enabled": true,
+      "capabilities": [
+        {
+          "capabilityId": "reference-data.read",
+          "serviceId": "reference-data"
+        }
+      ]
+    },
+    {
+      "roleId": "fdst",
+      "displayName": "FDST",
+      "description": "User permitted to read reference data",
+      "enabled": true,
+      "capabilities": [
+        {
+          "capabilityId": "reference-data.read",
           "serviceId": "reference-data"
         }
       ]

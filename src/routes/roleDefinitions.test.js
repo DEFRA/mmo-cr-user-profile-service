@@ -1,4 +1,12 @@
+import { readFileSync } from 'node:fs'
 import { createEntraTestKit } from '#/test-utils/entraTestKit.js'
+
+const fileDefinitions = JSON.parse(
+  readFileSync(
+    new URL('../data/roles-definitions.json', import.meta.url),
+    'utf8'
+  )
+)
 
 describe('#roleDefinitions route', () => {
   let server
@@ -31,24 +39,28 @@ describe('#roleDefinitions route', () => {
 
     expect(statusCode).toBe(200)
     expect(result.schemaVersion).toBe('1.0')
-    expect(result.definitionsVersion).toBe('1')
+    expect(result.definitionsVersion).toBe(fileDefinitions.definitionsVersion)
     expect(result.serviceId).toBe('catch-recording')
-    expect(result.roles).toEqual([
-      {
-        roleId: 'Owner',
-        capabilityIds: [
-          'catch-record.create',
-          'catch-record.read',
-          'catch-record.submit',
-          'catch-record.update'
-        ]
-      },
-      { roleId: 'ReadOnlyUser', capabilityIds: ['catch-record.read'] },
-      {
-        roleId: 'Skipper',
-        capabilityIds: ['catch-record.amend', 'catch-record.read']
-      }
-    ])
+
+    const expectedRoles = fileDefinitions.roles
+      .filter((role) => role.enabled)
+      .map((role) => ({
+        roleId: role.roleId,
+        capabilityIds: role.capabilities
+          .filter((capability) => capability.serviceId === 'catch-recording')
+          .map((capability) => capability.capabilityId)
+      }))
+      .filter((role) => role.capabilityIds.length > 0)
+
+    const normalise = (roles) =>
+      roles
+        .map((role) => ({
+          roleId: role.roleId,
+          capabilityIds: [...role.capabilityIds].sort()
+        }))
+        .sort((a, b) => a.roleId.localeCompare(b.roleId))
+
+    expect(normalise(result.roles)).toEqual(normalise(expectedRoles))
   })
 
   test('Should return an empty role collection for an unknown service', async () => {
