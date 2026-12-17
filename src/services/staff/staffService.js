@@ -13,11 +13,8 @@ import {
   findAdminRolesByKeys,
   unionCapabilities
 } from '#/services/staff/adminRoleService.js'
-import {
-  logDebug,
-  logError,
-  logInfo
-} from '#/common/helpers/logging/trace-log.js'
+import { logFailure } from '#/common/helpers/logging/log-failure.js'
+import { logDebug, logInfo } from '#/common/helpers/logging/trace-log.js'
 
 const LOG_JOURNEY = 'STAFF-ADMIN'
 const LOG_ENTITY = 'STAFF'
@@ -163,7 +160,7 @@ export async function resolveStaffPrincipal(db, principal) {
     })
     return staff
   } catch (error) {
-    logError({
+    logFailure({
       journey: LOG_JOURNEY,
       entity: LOG_ENTITY,
       fn: 'resolveStaffPrincipal',
@@ -230,7 +227,7 @@ export async function createStaff(
     })
     return staff
   } catch (error) {
-    logError({
+    logFailure({
       journey: LOG_JOURNEY,
       entity: LOG_ENTITY,
       fn: 'createStaff',
@@ -304,7 +301,7 @@ export async function replaceStaffRoles(db, id, roleKeys, actor) {
     })
     return updated
   } catch (error) {
-    logError({
+    logFailure({
       journey: LOG_JOURNEY,
       entity: LOG_ENTITY,
       fn: 'replaceStaffRoles',
@@ -353,7 +350,7 @@ async function changeStatus(db, id, actor, { from, to, action }) {
     })
     return updated
   } catch (error) {
-    logError({
+    logFailure({
       journey: LOG_JOURNEY,
       entity: LOG_ENTITY,
       fn: 'changeStatus',

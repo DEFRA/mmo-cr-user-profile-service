@@ -3,7 +3,8 @@ import { createHash } from 'node:crypto'
 import { HTTP_UNPROCESSABLE } from '#/common/constants/http-status.js'
 import { apiError } from '#/common/helpers/api-error.js'
 import { recordAuditEvent } from '#/services/audit/auditWriter.js'
-import { logError, logInfo } from '#/common/helpers/logging/trace-log.js'
+import { logFailure } from '#/common/helpers/logging/log-failure.js'
+import { logInfo } from '#/common/helpers/logging/trace-log.js'
 
 const LOG_JOURNEY = 'SERVICE-NOTICE'
 const LOG_ENTITY = 'NOTICE'
@@ -91,7 +92,7 @@ async function saveNotice(db, message, actor, action) {
     })
     return notice
   } catch (error) {
-    logError({
+    logFailure({
       journey: LOG_JOURNEY,
       entity: LOG_ENTITY,
       fn: 'saveNotice',

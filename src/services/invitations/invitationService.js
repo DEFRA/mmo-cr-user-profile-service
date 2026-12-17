@@ -13,7 +13,8 @@ import {
   getRequiredUser,
   usersCollection
 } from '#/services/users/userService.js'
-import { logError, logInfo } from '#/common/helpers/logging/trace-log.js'
+import { logFailure } from '#/common/helpers/logging/log-failure.js'
+import { logInfo } from '#/common/helpers/logging/trace-log.js'
 
 const LOG_JOURNEY = 'INVITATION'
 const LOG_ENTITY = 'INVITATION'
@@ -102,7 +103,11 @@ async function sendNewInvitation(
       expiresAt
     })
   } catch (error) {
-    logError({ ...logContext('issueInvitation', 'SEND-FAILED'), error, logger })
+    logFailure({
+      ...logContext('issueInvitation', 'SEND-FAILED'),
+      error,
+      logger
+    })
     await db
       .collection(invitationsCollection)
       .updateOne({ invitationId }, { $set: { status: 'failed' } })
@@ -147,20 +152,24 @@ async function sendNewInvitation(
 export async function issueInvitation(db, context, user) {
   try {
     const updated = await sendNewInvitation(db, context, user)
-    logInfo({
-      journey: LOG_JOURNEY,
-      entity: LOG_ENTITY,
-      fn: 'issueInvitation',
-      message: SUCCESS
-    })
+    if (updated?.invitation?.status !== 'failed') {
+      logInfo({
+        journey: LOG_JOURNEY,
+        entity: LOG_ENTITY,
+        fn: 'issueInvitation',
+        message: SUCCESS,
+        logger: context?.logger
+      })
+    }
     return updated
   } catch (error) {
-    logError({
+    logFailure({
       journey: LOG_JOURNEY,
       entity: LOG_ENTITY,
       fn: 'issueInvitation',
       message: FAILURE,
-      error
+      error,
+      logger: context?.logger
     })
     throw error
   }
@@ -240,7 +249,7 @@ export async function revokeInvitation(db, userId, { actor }) {
     })
     return updated ?? getRequiredUser(db, userId)
   } catch (error) {
-    logError({
+    logFailure({
       journey: LOG_JOURNEY,
       entity: LOG_ENTITY,
       fn: 'revokeInvitation',
@@ -349,7 +358,7 @@ export async function acceptInvitation(db, claim) {
     })
     return user
   } catch (error) {
-    logError({
+    logFailure({
       journey: LOG_JOURNEY,
       entity: LOG_ENTITY,
       fn: 'acceptInvitation',

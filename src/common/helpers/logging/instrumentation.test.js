@@ -54,9 +54,10 @@ describe('#structured log instrumentation', () => {
 
     const [{ err }, message] = mockLogger.error.mock.calls.at(-1)
     expect(message).toBe(
-      '[PROFILE][ACCOUNT][findUserById][FAILURE][11000][MongoDB error (details redacted)]'
+      '[PROFILE][ACCOUNT][findUserById][FAILURE][11000][E11000 dup key: { REDACTED }]'
     )
     expect(err.message).not.toContain('jane@example.org')
+    expect(err.name).toBe('MongoServerError')
   })
 
   test('a successful read logs only whether a record was found', async () => {
@@ -83,7 +84,7 @@ describe('#structured log instrumentation', () => {
     expect(() => method(request, { continue: Symbol('continue') })).toThrow()
     const [message] = mockLogger.warn.mock.calls[0]
     expect(message).toBe(
-      '[AUTHORIZATION][SERVICE-CREDENTIAL][requireServiceCapability][DENIED][{"reason":"SERVICE_CREDENTIAL_REQUIRED","capability":"usr-profile.audit.write","statusCode":403}]'
+      '[AUTHORIZATION][SERVICE-CREDENTIAL][requireServiceCapability][DENIED][{"reason":"SERVICE_CREDENTIAL_REQUIRED","capability":"user-profile.audit.write","statusCode":403}]'
     )
     expect(message).not.toContain('subject-1')
   })
@@ -99,7 +100,7 @@ describe('#structured log instrumentation', () => {
       )
     ).toBe(proceed)
     expect(mockLogger.debug).toHaveBeenCalledWith(
-      '[AUTHORIZATION][SERVICE-CREDENTIAL][requireServiceCapability][SUCCESS][{"capability":"usr-profile.audit.write"}]'
+      '[AUTHORIZATION][SERVICE-CREDENTIAL][requireServiceCapability][SUCCESS][{"capability":"user-profile.audit.write"}]'
     )
   })
 })

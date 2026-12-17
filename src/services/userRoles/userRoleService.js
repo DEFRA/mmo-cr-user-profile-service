@@ -1,5 +1,6 @@
 import { loadUserRoleAssignments } from '#/services/userRoles/userRoleDataSource.js'
-import { logDebug, logError } from '#/common/helpers/logging/trace-log.js'
+import { logFailure } from '#/common/helpers/logging/log-failure.js'
+import { logDebug } from '#/common/helpers/logging/trace-log.js'
 
 const LOG_JOURNEY = 'ROLE-ASSIGNMENTS'
 const LOG_ENTITY = 'ASSIGNMENTS'
@@ -60,7 +61,7 @@ export function getRolesForUser(entraObjectId) {
     })
     return result
   } catch (error) {
-    logError({
+    logFailure({
       journey: LOG_JOURNEY,
       entity: LOG_ENTITY,
       fn: 'getRolesForUser',

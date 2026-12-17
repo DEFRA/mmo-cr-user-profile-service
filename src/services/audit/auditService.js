@@ -2,7 +2,8 @@ import Joi from 'joi'
 
 import { auditCollection, loadUserContexts } from './auditWriter.js'
 import { londonRange } from './londonDates.js'
-import { logError, logInfo } from '#/common/helpers/logging/trace-log.js'
+import { logFailure } from '#/common/helpers/logging/log-failure.js'
+import { logInfo } from '#/common/helpers/logging/trace-log.js'
 
 const LOG_JOURNEY = 'AUDIT'
 const LOG_ENTITY = 'AUDIT-EVENT'
@@ -180,7 +181,7 @@ export async function ingestAuditEvents(db, events, options) {
     })
     return results
   } catch (error) {
-    logError({
+    logFailure({
       journey: LOG_JOURNEY,
       entity: LOG_ENTITY,
       fn: 'ingestAuditEvents',

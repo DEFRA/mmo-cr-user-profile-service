@@ -362,14 +362,18 @@ This service holds personal data: only outcomes, counts, versions, status codes 
 names, emails, phone numbers, addresses, user/subject ids, role or vessel ids, request bodies, tokens or Mongo
 filters/updates. See [ADR 0004](docs/adr/0004-structured-traceable-log-message-format.md).
 
-Messages are made safe from CDP's log obfuscation, so they reach OpenSearch intact
-([ADR 0005](docs/adr/0005-cdp-safe-log-messages.md)):
+The log structure `[JOURNEY][REFERENCE][ENTITY][JS_FUNCTION]` reaches OpenSearch exactly as written, and everything
+after it is masked for personal data first:
 
-- Avoid these words in tokens and data keys: `user`, `name`, `address`, `street`, `postcode`, `pass`, `card`,
-  `registration`, `driving`, `passport` and `birth`.
-- Values we cannot rename are de-vowelled where CDP would mask them (`USER_CREATED` becomes `USR_CREATED`).
-- Email addresses and UK phone numbers are redacted.
-- MongoDB driver errors are logged with their name and code only.
+- **Structure tokens** must not contain words the CDP log pipeline masks: `user`, `USER`, `username`, `name`, `Name`,
+  `NAME` (and surname/firstname/lastname), `address`, `street`, `postcode`, `pass` or `password`. Where a function name
+  contains one, log a clear alias instead (for example `credential` for `password`, `account` for `user`).
+  `src/common/helpers/logging/log-structure.cdp.test.js` fails the build if a token would be masked.
+- **MESSAGE and data** (and `error.message` / `error.stack` in `logError`) have email addresses, UK phone numbers,
+  postcodes, National Insurance numbers, bearer tokens/JWTs, URI credentials and MongoDB duplicate-key values masked
+  by `pii-mask.js`, then go through the CDP pipeline as they are. CDP may mask further words there; that is expected.
+- Expected client errors (4xx Boom) are logged by `logFailure` as a warning with only the status code and API error
+  code; server errors and unexpected errors are logged as errors.
 
 ## Docker
 

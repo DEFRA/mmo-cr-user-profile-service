@@ -1,9 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import {
-  logDebug,
-  logError,
-  logInfo
-} from '#/common/helpers/logging/trace-log.js'
+import { logFailure } from '#/common/helpers/logging/log-failure.js'
+import { logDebug, logInfo } from '#/common/helpers/logging/trace-log.js'
 
 const LOG_JOURNEY = 'AUDIT'
 const LOG_ENTITY = 'AUDIT-EVENT'
@@ -71,7 +68,7 @@ export async function loadUserContexts(db, userIds) {
     })
     return new Map(users.map((user) => [user.id, user]))
   } catch (error) {
-    logError({
+    logFailure({
       journey: LOG_JOURNEY,
       entity: LOG_ENTITY,
       fn: 'loadUserContexts',
@@ -161,7 +158,7 @@ export async function recordAuditEvent(
       data: { action }
     })
   } catch (error) {
-    logError({
+    logFailure({
       journey: LOG_JOURNEY,
       entity: LOG_ENTITY,
       fn: 'recordAuditEvent',

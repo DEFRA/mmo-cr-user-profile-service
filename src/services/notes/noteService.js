@@ -9,7 +9,8 @@ import { apiError } from '#/common/helpers/api-error.js'
 import { recordAuditEvent } from '#/services/audit/auditWriter.js'
 import { getRequiredUser } from '#/services/users/userService.js'
 import { resolveVessel } from '#/services/vesselLinks/vesselLinkService.js'
-import { logError, logInfo } from '#/common/helpers/logging/trace-log.js'
+import { logFailure } from '#/common/helpers/logging/log-failure.js'
+import { logInfo } from '#/common/helpers/logging/trace-log.js'
 
 const LOG_JOURNEY = 'NOTES'
 const LOG_ENTITY = 'NOTE'
@@ -170,7 +171,7 @@ export async function createNote(db, input, options) {
     })
     return outcome
   } catch (error) {
-    logError({
+    logFailure({
       journey: LOG_JOURNEY,
       entity: LOG_ENTITY,
       fn: 'createNote',

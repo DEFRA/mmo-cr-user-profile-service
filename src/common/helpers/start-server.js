@@ -4,8 +4,9 @@ import { createServer } from '#/server.js'
 import { logError, logInfo } from '#/common/helpers/logging/trace-log.js'
 
 export async function startServer() {
-  const server = await createServer()
+  let server
   try {
+    server = await createServer()
     await server.start()
   } catch (error) {
     logError({
@@ -14,7 +15,7 @@ export async function startServer() {
       fn: 'startServer',
       message: 'FAILURE',
       error,
-      logger: server.logger
+      logger: server?.logger
     })
     throw error
   }

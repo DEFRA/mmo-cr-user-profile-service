@@ -3,11 +3,16 @@ import Boom from '@hapi/boom'
 import { config } from '#/config.js'
 import { resolveEntraConfig } from '#/services/auth/entraConfig.js'
 import { createEntraTokenValidator } from '#/services/auth/entraTokenValidator.js'
-import { logDebug, logInfo } from '#/common/helpers/logging/trace-log.js'
+import {
+  logDebug,
+  logError,
+  logWarn
+} from '#/common/helpers/logging/trace-log.js'
 
 const LOG_JOURNEY = 'AUTHENTICATION'
 const LOG_ENTITY = 'ACCESS-TOKEN'
 const SUCCESS = 'SUCCESS'
+const FAILURE = 'FAILURE'
 const DENIED = 'DENIED'
 
 const bearerPattern = /^Bearer ([A-Za-z0-9\-._~+/]+=*)$/
@@ -39,7 +44,7 @@ export const auth = {
           const match = bearerPattern.exec(request.headers.authorization ?? '')
 
           if (!match) {
-            logInfo({
+            logWarn({
               journey: LOG_JOURNEY,
               entity: LOG_ENTITY,
               fn: 'authenticate',
@@ -62,18 +67,30 @@ export const auth = {
             })
             return h.authenticated({ credentials: principal })
           } catch (error) {
-            logInfo({
-              journey: LOG_JOURNEY,
-              entity: LOG_ENTITY,
-              fn: 'authenticate',
-              message: DENIED,
-              data: {
-                reason: 'TOKEN_REJECTED',
-                category: error.category ?? 'unexpected',
-                statusCode: 401
-              },
-              logger: request.logger
-            })
+            if (error.category) {
+              logWarn({
+                journey: LOG_JOURNEY,
+                entity: LOG_ENTITY,
+                fn: 'authenticate',
+                message: DENIED,
+                data: {
+                  reason: 'TOKEN_REJECTED',
+                  category: error.category,
+                  statusCode: 401
+                },
+                logger: request.logger
+              })
+            } else {
+              logError({
+                journey: LOG_JOURNEY,
+                entity: LOG_ENTITY,
+                fn: 'authenticate',
+                message: FAILURE,
+                data: { reason: 'TOKEN_VALIDATION_ERROR', statusCode: 401 },
+                error,
+                logger: request.logger
+              })
+            }
             throw Boom.unauthorized(null, 'Bearer')
           }
         }
