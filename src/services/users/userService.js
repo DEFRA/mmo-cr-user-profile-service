@@ -19,8 +19,8 @@ import {
   logInfo
 } from '#/common/helpers/logging/trace-log.js'
 
-const LOG_JOURNEY = 'USER-PROFILE'
-const LOG_ENTITY = 'USER'
+const LOG_JOURNEY = 'PROFILE'
+const LOG_ENTITY = 'ACCOUNT'
 const SUCCESS = 'SUCCESS'
 const FAILURE = 'FAILURE'
 

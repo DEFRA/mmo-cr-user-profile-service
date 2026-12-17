@@ -1,7 +1,7 @@
 import { loadUserRoleAssignments } from '#/services/userRoles/userRoleDataSource.js'
 import { logDebug, logError } from '#/common/helpers/logging/trace-log.js'
 
-const LOG_JOURNEY = 'USER-ROLES'
+const LOG_JOURNEY = 'ROLE-ASSIGNMENTS'
 const LOG_ENTITY = 'ASSIGNMENTS'
 const SUCCESS = 'SUCCESS'
 const FAILURE = 'FAILURE'

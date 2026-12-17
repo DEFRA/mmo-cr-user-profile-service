@@ -55,3 +55,6 @@ Validation failures (`failAction`) log only the error type and issue count, neve
 ### Compliance & Governance
 
 - Aligned with the security instructions (no PII or secrets in logs). None — fully compliant.
+
+See [ADR 0005](./0005-cdp-safe-log-messages.md) for how messages are kept safe from CDP log obfuscation and how
+personal data is redacted from errors.

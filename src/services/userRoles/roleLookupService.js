@@ -10,7 +10,7 @@ import {
 import { logDebug, logError } from '#/common/helpers/logging/trace-log.js'
 
 const LOG_JOURNEY = 'ROLE-LOOKUP'
-const LOG_ENTITY = 'USER-ROLES'
+const LOG_ENTITY = 'ROLE-ASSIGNMENTS'
 const SUCCESS = 'SUCCESS'
 const FAILURE = 'FAILURE'
 

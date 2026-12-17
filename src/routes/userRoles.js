@@ -2,8 +2,8 @@ import { roleLookupAuth } from '#/plugins/auth.js'
 import { lookupRolesForPrincipal } from '#/services/userRoles/roleLookupService.js'
 import { logError, logInfo } from '#/common/helpers/logging/trace-log.js'
 
-const LOG_JOURNEY = 'USER-ROLES-API'
-const LOG_ENTITY = 'USER-ROLES'
+const LOG_JOURNEY = 'ROLE-ASSIGNMENTS-API'
+const LOG_ENTITY = 'ROLE-ASSIGNMENTS'
 
 // Direct mock user-role inspection endpoint. Requires a valid JWT only (PRD F-A.6); the path
 // parameter is an opaque lookup value, not a validated Entra object ID.
@@ -19,7 +19,7 @@ export const userRoles = {
       logInfo({
         journey: LOG_JOURNEY,
         entity: LOG_ENTITY,
-        fn: 'userRolesHandler',
+        fn: 'roleAssignmentsHandler',
         message: 'SUCCESS',
         data: { roleCount: result.roles.length },
         logger: request.logger
@@ -29,7 +29,7 @@ export const userRoles = {
       logError({
         journey: LOG_JOURNEY,
         entity: LOG_ENTITY,
-        fn: 'userRolesHandler',
+        fn: 'roleAssignmentsHandler',
         message: 'FAILURE',
         error,
         logger: request.logger

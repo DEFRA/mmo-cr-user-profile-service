@@ -22,8 +22,8 @@ import {
 import { administrations } from '#/services/users/userValidation.js'
 import { logError, logInfo } from '#/common/helpers/logging/trace-log.js'
 
-const LOG_JOURNEY = 'USER-PROFILE-API'
-const LOG_ENTITY = 'USER'
+const LOG_JOURNEY = 'PROFILE-API'
+const LOG_ENTITY = 'ACCOUNT'
 const SUCCESS = 'SUCCESS'
 const FAILURE = 'FAILURE'
 

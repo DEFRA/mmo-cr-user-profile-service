@@ -6,7 +6,7 @@ import Boom from '@hapi/boom'
 import { userRoleAssignmentSchema } from '#/services/userRoles/userRoleSchema.js'
 import { logError, logInfo } from '#/common/helpers/logging/trace-log.js'
 
-const LOG_JOURNEY = 'USER-ROLES'
+const LOG_JOURNEY = 'ROLE-ASSIGNMENTS'
 const LOG_ENTITY = 'ASSIGNMENTS-FILE'
 const SUCCESS = 'SUCCESS'
 const FAILURE = 'FAILURE'

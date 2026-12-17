@@ -36,8 +36,8 @@ describe('#structured log instrumentation', () => {
 
     const messages = mockLogger.error.mock.calls.map(([, message]) => message)
     expect(messages).toEqual([
-      '[USER-PROFILE][USER][findUserById][FAILURE][Error][db down]',
-      '[USER-PROFILE][USER][findUserBySubject][FAILURE][Error][db down]'
+      '[PROFILE][ACCOUNT][findUserById][FAILURE][Error][db down]',
+      '[PROFILE][ACCOUNT][findUserBySubject][FAILURE][Error][db down]'
     ])
   })
 
@@ -54,7 +54,7 @@ describe('#structured log instrumentation', () => {
 
     const [{ err }, message] = mockLogger.error.mock.calls.at(-1)
     expect(message).toBe(
-      '[USER-PROFILE][USER][findUserById][FAILURE][11000][MongoDB error (details redacted)]'
+      '[PROFILE][ACCOUNT][findUserById][FAILURE][11000][MongoDB error (details redacted)]'
     )
     expect(err.message).not.toContain('jane@example.org')
   })
@@ -69,7 +69,7 @@ describe('#structured log instrumentation', () => {
     await findUserById(db, 'user-1')
 
     expect(mockLogger.debug).toHaveBeenCalledWith(
-      '[USER-PROFILE][USER][findUserById][SUCCESS][{"found":true}]'
+      '[PROFILE][ACCOUNT][findUserById][SUCCESS][{"found":true}]'
     )
   })
 
@@ -83,7 +83,7 @@ describe('#structured log instrumentation', () => {
     expect(() => method(request, { continue: Symbol('continue') })).toThrow()
     const [message] = mockLogger.warn.mock.calls[0]
     expect(message).toBe(
-      '[AUTHORIZATION][SERVICE-CREDENTIAL][requireServiceCapability][DENIED][{"reason":"SERVICE_CREDENTIAL_REQUIRED","capability":"user-profile.audit.write","statusCode":403}]'
+      '[AUTHORIZATION][SERVICE-CREDENTIAL][requireServiceCapability][DENIED][{"reason":"SERVICE_CREDENTIAL_REQUIRED","capability":"usr-profile.audit.write","statusCode":403}]'
     )
     expect(message).not.toContain('subject-1')
   })
@@ -99,7 +99,7 @@ describe('#structured log instrumentation', () => {
       )
     ).toBe(proceed)
     expect(mockLogger.debug).toHaveBeenCalledWith(
-      '[AUTHORIZATION][SERVICE-CREDENTIAL][requireServiceCapability][SUCCESS][{"capability":"user-profile.audit.write"}]'
+      '[AUTHORIZATION][SERVICE-CREDENTIAL][requireServiceCapability][SUCCESS][{"capability":"usr-profile.audit.write"}]'
     )
   })
 })
