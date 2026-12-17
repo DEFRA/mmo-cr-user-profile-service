@@ -2,6 +2,12 @@ import Joi from 'joi'
 
 import { auditCollection, loadUserContexts } from './auditWriter.js'
 import { londonRange } from './londonDates.js'
+import { logError, logInfo } from '#/common/helpers/logging/trace-log.js'
+
+const LOG_JOURNEY = 'AUDIT'
+const LOG_ENTITY = 'AUDIT-EVENT'
+const SUCCESS = 'SUCCESS'
+const FAILURE = 'FAILURE'
 
 export const MAX_BATCH_SIZE = 500
 const MS_PER_MINUTE = 60_000
@@ -97,7 +103,7 @@ export async function createAuditIndexes(db) {
  * eventId (`$setOnInsert`), so a repeated id is accepted and never overwritten.
  * Returns one result per input event, in order.
  */
-export async function ingestAuditEvents(db, events, { now = new Date() } = {}) {
+async function upsertAuditEvents(db, events, { now = new Date() } = {}) {
   const results = Array.from({ length: events.length })
   const valid = []
 
@@ -157,6 +163,32 @@ export async function ingestAuditEvents(db, events, { now = new Date() } = {}) {
   }
 
   return results
+}
+
+export async function ingestAuditEvents(db, events, options) {
+  try {
+    const results = await upsertAuditEvents(db, events, options)
+    logInfo({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'ingestAuditEvents',
+      message: SUCCESS,
+      data: {
+        received: events.length,
+        accepted: results.filter(({ status }) => status === 'accepted').length
+      }
+    })
+    return results
+  } catch (error) {
+    logError({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'ingestAuditEvents',
+      message: FAILURE,
+      error
+    })
+    throw error
+  }
 }
 
 const projectItem = (event) => ({

@@ -144,7 +144,7 @@ describe('#user lifecycle and invitations', () => {
         token: 'secret-token'
       })
       expect(info).toHaveBeenCalledWith(
-        'Invitation notification requested (log provider)'
+        '[INVITATION][NOTIFIER][send][REQUESTED][{"provider":"log"}]'
       )
     })
 

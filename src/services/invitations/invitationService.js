@@ -13,6 +13,19 @@ import {
   getRequiredUser,
   usersCollection
 } from '#/services/users/userService.js'
+import { logError, logInfo } from '#/common/helpers/logging/trace-log.js'
+
+const LOG_JOURNEY = 'INVITATION'
+const LOG_ENTITY = 'INVITATION'
+const SUCCESS = 'SUCCESS'
+const FAILURE = 'FAILURE'
+
+const logContext = (fn, message) => ({
+  journey: LOG_JOURNEY,
+  entity: LOG_ENTITY,
+  fn,
+  message
+})
 
 export const invitationsCollection = 'invitations'
 const projection = { _id: 0 }
@@ -61,7 +74,7 @@ async function updateUser(db, filter, set) {
  * sends it. Any previous pending invitation is invalidated first. A send
  * failure never throws: the invitation is recorded as failed and audited.
  */
-export async function issueInvitation(
+async function sendNewInvitation(
   db,
   { notifier, expiryDays, actor, logger },
   user
@@ -89,7 +102,7 @@ export async function issueInvitation(
       expiresAt
     })
   } catch (error) {
-    logger?.error({ err: error }, 'Invitation could not be sent')
+    logError({ ...logContext('issueInvitation', 'SEND-FAILED'), error, logger })
     await db
       .collection(invitationsCollection)
       .updateOne({ invitationId }, { $set: { status: 'failed' } })
@@ -131,6 +144,28 @@ export async function issueInvitation(
   )
 }
 
+export async function issueInvitation(db, context, user) {
+  try {
+    const updated = await sendNewInvitation(db, context, user)
+    logInfo({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'issueInvitation',
+      message: SUCCESS
+    })
+    return updated
+  } catch (error) {
+    logError({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'issueInvitation',
+      message: FAILURE,
+      error
+    })
+    throw error
+  }
+}
+
 /** Re-issues an invitation for a created or invited user that has an email. */
 export async function resendInvitation(db, userId, context) {
   const user = await getRequiredUser(db, userId)
@@ -161,39 +196,59 @@ export async function resendInvitation(db, userId, context) {
 
 /** Revokes the pending invitation without changing the account status (idempotent). */
 export async function revokeInvitation(db, userId, { actor }) {
-  const user = await getRequiredUser(db, userId)
+  try {
+    const user = await getRequiredUser(db, userId)
 
-  if (user.invitation.status === 'revoked') {
-    return user
-  }
-  if (user.invitation.status === 'accepted') {
-    throw stateError(
-      'INVITATION_ALREADY_ACCEPTED',
-      'An accepted invitation cannot be revoked'
+    if (user.invitation.status === 'revoked') {
+      return user
+    }
+    if (user.invitation.status === 'accepted') {
+      throw stateError(
+        'INVITATION_ALREADY_ACCEPTED',
+        'An accepted invitation cannot be revoked'
+      )
+    }
+    if (user.invitation.status !== 'sent') {
+      throw stateError(
+        'NO_PENDING_INVITATION',
+        'There is no pending invitation'
+      )
+    }
+
+    await invalidatePending(db, userId, 'revoked')
+    const updated = await updateUser(
+      db,
+      { id: userId, 'invitation.status': 'sent' },
+      { 'invitation.status': 'revoked' }
     )
-  }
-  if (user.invitation.status !== 'sent') {
-    throw stateError('NO_PENDING_INVITATION', 'There is no pending invitation')
-  }
 
-  await invalidatePending(db, userId, 'revoked')
-  const updated = await updateUser(
-    db,
-    { id: userId, 'invitation.status': 'sent' },
-    { 'invitation.status': 'revoked' }
-  )
+    if (updated) {
+      await recordAuditEvent(db, {
+        action: 'USER_INVITATION_REVOKED',
+        recordType: 'user',
+        recordId: userId,
+        performedBy: actor,
+        subject: { userId }
+      })
+    }
 
-  if (updated) {
-    await recordAuditEvent(db, {
-      action: 'USER_INVITATION_REVOKED',
-      recordType: 'user',
-      recordId: userId,
-      performedBy: actor,
-      subject: { userId }
+    logInfo({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'revokeInvitation',
+      message: SUCCESS
     })
+    return updated ?? getRequiredUser(db, userId)
+  } catch (error) {
+    logError({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'revokeInvitation',
+      message: FAILURE,
+      error
+    })
+    throw error
   }
-
-  return updated ?? getRequiredUser(db, userId)
 }
 
 const unusable = () =>
@@ -208,7 +263,7 @@ const unusable = () =>
  * pending and unexpired, the invitation is claimed atomically (single use) and
  * the subject is linked to exactly one user.
  */
-export async function acceptInvitation(db, { token, subjectId }) {
+async function claimInvitation(db, { token, subjectId }) {
   const invitations = db.collection(invitationsCollection)
   const invitation = await invitations.findOne(
     { tokenHash: hashToken(token) },
@@ -281,6 +336,28 @@ export async function acceptInvitation(db, { token, subjectId }) {
   })
 
   return user
+}
+
+export async function acceptInvitation(db, claim) {
+  try {
+    const user = await claimInvitation(db, claim)
+    logInfo({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'acceptInvitation',
+      message: SUCCESS
+    })
+    return user
+  } catch (error) {
+    logError({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'acceptInvitation',
+      message: FAILURE,
+      error
+    })
+    throw error
+  }
 }
 
 const releaseInvitation = (db, invitationId) =>

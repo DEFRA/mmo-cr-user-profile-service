@@ -1,5 +1,9 @@
 import { roleLookupAuth } from '#/plugins/auth.js'
 import { getRoleDefinitionsForService } from '#/services/roleDefinitions/roleDefinitionService.js'
+import { logError, logInfo } from '#/common/helpers/logging/trace-log.js'
+
+const LOG_JOURNEY = 'ROLE-DEFINITIONS-API'
+const LOG_ENTITY = 'ROLE-DEFINITIONS'
 
 // Service-specific role-to-capability definitions endpoint. Requires a valid JWT only (PRD F-A.6);
 // serviceId is an opaque exact-match lookup value. An empty roles array means
@@ -9,16 +13,36 @@ export const roleDefinitions = {
   path: '/roles-definitions/services/{serviceId}',
   options: { auth: roleLookupAuth() },
   handler: (request, h) => {
-    const { serviceId } = request.params
-    const { schemaVersion, definitionsVersion, updatedAt, roles } =
-      getRoleDefinitionsForService(serviceId)
+    try {
+      const { serviceId } = request.params
+      const { schemaVersion, definitionsVersion, updatedAt, roles } =
+        getRoleDefinitionsForService(serviceId)
 
-    return h.response({
-      schemaVersion,
-      definitionsVersion,
-      serviceId,
-      updatedAt,
-      roles
-    })
+      logInfo({
+        journey: LOG_JOURNEY,
+        entity: LOG_ENTITY,
+        fn: 'roleDefinitionsHandler',
+        message: 'SUCCESS',
+        data: { roleCount: roles.length },
+        logger: request.logger
+      })
+      return h.response({
+        schemaVersion,
+        definitionsVersion,
+        serviceId,
+        updatedAt,
+        roles
+      })
+    } catch (error) {
+      logError({
+        journey: LOG_JOURNEY,
+        entity: LOG_ENTITY,
+        fn: 'roleDefinitionsHandler',
+        message: 'FAILURE',
+        error,
+        logger: request.logger
+      })
+      throw error
+    }
   }
 }

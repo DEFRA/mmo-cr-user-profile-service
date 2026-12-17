@@ -342,6 +342,35 @@ NO_PROXY=...
 
 No additional proxy configuration is required in the service.
 
+## Logging
+
+Significant functions log through `src/common/helpers/logging/trace-log.js` (`logInfo`, `logWarn`, `logDebug`,
+`logError`), which writes bracketed messages `[JOURNEY][REFERENCE][ENTITY][JS_FUNCTION][MESSAGE][extra...]`, for example:
+
+```js
+logInfo({
+  journey: 'PROFILE',
+  entity: 'ACCOUNT',
+  fn: 'amendUser',
+  message: 'SUCCESS',
+  data: { version: 3 }
+})
+// [PROFILE][ACCOUNT][amendUser][SUCCESS][{"version":3}]
+```
+
+This service holds personal data: only outcomes, counts, versions, status codes and durations are logged. Never log
+names, emails, phone numbers, addresses, user/subject ids, role or vessel ids, request bodies, tokens or Mongo
+filters/updates. See [ADR 0004](docs/adr/0004-structured-traceable-log-message-format.md).
+
+Messages are made safe from CDP's log obfuscation, so they reach OpenSearch intact
+([ADR 0005](docs/adr/0005-cdp-safe-log-messages.md)):
+
+- Avoid these words in tokens and data keys: `user`, `name`, `address`, `street`, `postcode`, `pass`, `card`,
+  `registration`, `driving`, `passport` and `birth`.
+- Values we cannot rename are de-vowelled where CDP would mask them (`USER_CREATED` becomes `USR_CREATED`).
+- Email addresses and UK phone numbers are redacted.
+- MongoDB driver errors are logged with their name and code only.
+
 ## Docker
 
 Build:

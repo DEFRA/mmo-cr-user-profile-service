@@ -12,6 +12,16 @@ import { config } from '#/config.js'
 import { recordAuditEvent } from '#/services/audit/auditWriter.js'
 import { toActorSnapshot } from '#/services/staff/staffService.js'
 import { getRequiredUser } from '#/services/users/userService.js'
+import {
+  logDebug,
+  logError,
+  logInfo
+} from '#/common/helpers/logging/trace-log.js'
+
+const LOG_JOURNEY = 'ASSISTED-ACCESS'
+const LOG_ENTITY = 'GRANT'
+const SUCCESS = 'SUCCESS'
+const FAILURE = 'FAILURE'
 
 export const grantsCollection = 'assistedAccessGrants'
 const MS_PER_MINUTE = 60_000
@@ -114,46 +124,63 @@ async function revokePreviousGrants(db, staff, userId, now) {
 
 /** Creates a grant, replacing any active grant the same staff member holds for the user. */
 export async function createGrant(db, userId, staff) {
-  const user = await getRequiredUser(db, userId)
-
-  if (user.status === 'deactivated') {
-    throw apiError(
-      HTTP_CONFLICT,
-      'USER_DEACTIVATED',
-      'Assisted access cannot be started for a deactivated user'
-    )
-  }
-
-  const grantId = randomUUID()
-  // Fail closed before persisting anything when no launch address is configured
-  const launchUrl = buildLaunchUrl(grantId)
-  const now = new Date()
-  const grant = toGrantDocument(grantId, staff, user, now)
-
-  await revokePreviousGrants(db, staff, userId, now)
-
   try {
-    await db.collection(grantsCollection).insertOne({ ...grant })
-  } catch (error) {
-    if (error.code === MONGO_DUPLICATE_KEY) {
+    const user = await getRequiredUser(db, userId)
+
+    if (user.status === 'deactivated') {
       throw apiError(
         HTTP_CONFLICT,
-        'ASSISTED_ACCESS_CONFLICT',
-        'Another assisted access request is in progress; try again'
+        'USER_DEACTIVATED',
+        'Assisted access cannot be started for a deactivated user'
       )
     }
+
+    const grantId = randomUUID()
+    // Fail closed before persisting anything when no launch address is configured
+    const launchUrl = buildLaunchUrl(grantId)
+    const now = new Date()
+    const grant = toGrantDocument(grantId, staff, user, now)
+
+    await revokePreviousGrants(db, staff, userId, now)
+
+    try {
+      await db.collection(grantsCollection).insertOne({ ...grant })
+    } catch (error) {
+      if (error.code === MONGO_DUPLICATE_KEY) {
+        throw apiError(
+          HTTP_CONFLICT,
+          'ASSISTED_ACCESS_CONFLICT',
+          'Another assisted access request is in progress; try again'
+        )
+      }
+      throw error
+    }
+
+    await audit(db, 'ASSISTED_ACCESS_STARTED', staff, grant, {
+      expiresAt: grant.expiresAt.toISOString()
+    })
+
+    logInfo({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'createGrant',
+      message: SUCCESS
+    })
+    return {
+      grantId,
+      expiresAt: grant.expiresAt.toISOString(),
+      user: { id: user.id, fullName: user.fullName },
+      launchUrl
+    }
+  } catch (error) {
+    logError({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'createGrant',
+      message: FAILURE,
+      error
+    })
     throw error
-  }
-
-  await audit(db, 'ASSISTED_ACCESS_STARTED', staff, grant, {
-    expiresAt: grant.expiresAt.toISOString()
-  })
-
-  return {
-    grantId,
-    expiresAt: grant.expiresAt.toISOString(),
-    user: { id: user.id, fullName: user.fullName },
-    launchUrl
   }
 }
 
@@ -171,29 +198,47 @@ async function getRequiredGrant(db, grantId) {
 
 /** Validation view for the Catch Recording Service (service credential only). */
 export async function validateGrant(db, grantId, { now = new Date() } = {}) {
-  const grant = await getRequiredGrant(db, grantId)
-  const user = await getRequiredUser(db, grant.userId)
-  // A deactivated user can no longer be acted for
-  const status =
-    user.status === 'deactivated' ? 'revoked' : effectiveStatus(grant, now)
-  const secondsLeft = Math.floor(
-    (grant.expiresAt.getTime() - now.getTime()) / MS_PER_SECOND
-  )
+  try {
+    const grant = await getRequiredGrant(db, grantId)
+    const user = await getRequiredUser(db, grant.userId)
+    // A deactivated user can no longer be acted for
+    const status =
+      user.status === 'deactivated' ? 'revoked' : effectiveStatus(grant, now)
+    const secondsLeft = Math.floor(
+      (grant.expiresAt.getTime() - now.getTime()) / MS_PER_SECOND
+    )
 
-  return {
-    body: {
-      grantId,
-      status,
-      staff: {
-        id: grant.staffId,
-        displayName: grant.staffDisplayName,
-        role: grant.staffRole
+    logDebug({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'validateGrant',
+      message: SUCCESS,
+      data: { status }
+    })
+    return {
+      body: {
+        grantId,
+        status,
+        staff: {
+          id: grant.staffId,
+          displayName: grant.staffDisplayName,
+          role: grant.staffRole
+        },
+        user: { id: grant.userId, displayName: grant.userDisplayName },
+        expiresAt: grant.expiresAt.toISOString()
       },
-      user: { id: grant.userId, displayName: grant.userDisplayName },
-      expiresAt: grant.expiresAt.toISOString()
-    },
-    maxAgeSeconds:
-      status === 'active' ? Math.min(MAX_CACHE_SECONDS, secondsLeft) : 0
+      maxAgeSeconds:
+        status === 'active' ? Math.min(MAX_CACHE_SECONDS, secondsLeft) : 0
+    }
+  } catch (error) {
+    logError({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'validateGrant',
+      message: FAILURE,
+      error
+    })
+    throw error
   }
 }
 
@@ -204,32 +249,51 @@ export async function revokeGrant(
   staff,
   { now = new Date() } = {}
 ) {
-  const grant = await getRequiredGrant(db, grantId)
-  const isOwner = grant.staffId === staff.id
-  const isManager = staff.roles.some((role) => role.key === SERVICE_MANAGER_KEY)
-
-  if (!isOwner && !isManager) {
-    throw apiError(
-      HTTP_FORBIDDEN,
-      'FORBIDDEN',
-      'Only the staff member who started the grant or a Service Manager can end it'
-    )
-  }
-
-  if (effectiveStatus(grant, now) !== 'active') {
-    return
-  }
-
-  const { modifiedCount } = await db
-    .collection(grantsCollection)
-    .updateOne(
-      { grantId, status: 'active' },
-      { $set: { status: 'revoked', endedAt: now } }
+  try {
+    const grant = await getRequiredGrant(db, grantId)
+    const isOwner = grant.staffId === staff.id
+    const isManager = staff.roles.some(
+      (role) => role.key === SERVICE_MANAGER_KEY
     )
 
-  if (modifiedCount === 1) {
-    await audit(db, 'ASSISTED_ACCESS_ENDED', staff, grant, {
-      reason: 'revoked'
+    if (!isOwner && !isManager) {
+      throw apiError(
+        HTTP_FORBIDDEN,
+        'FORBIDDEN',
+        'Only the staff member who started the grant or a Service Manager can end it'
+      )
+    }
+
+    if (effectiveStatus(grant, now) !== 'active') {
+      return
+    }
+
+    const { modifiedCount } = await db
+      .collection(grantsCollection)
+      .updateOne(
+        { grantId, status: 'active' },
+        { $set: { status: 'revoked', endedAt: now } }
+      )
+
+    if (modifiedCount === 1) {
+      await audit(db, 'ASSISTED_ACCESS_ENDED', staff, grant, {
+        reason: 'revoked'
+      })
+    }
+    logInfo({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'revokeGrant',
+      message: SUCCESS
     })
+  } catch (error) {
+    logError({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'revokeGrant',
+      message: FAILURE,
+      error
+    })
+    throw error
   }
 }

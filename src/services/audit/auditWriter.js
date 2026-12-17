@@ -1,4 +1,14 @@
 import { randomUUID } from 'node:crypto'
+import {
+  logDebug,
+  logError,
+  logInfo
+} from '#/common/helpers/logging/trace-log.js'
+
+const LOG_JOURNEY = 'AUDIT'
+const LOG_ENTITY = 'AUDIT-EVENT'
+const SUCCESS = 'SUCCESS'
+const FAILURE = 'FAILURE'
 
 export const auditCollection = 'audit-events'
 
@@ -38,20 +48,38 @@ const toActor = (performedBy) => ({
  * display name are read; contact details never enter the audit log.
  */
 export async function loadUserContexts(db, userIds) {
-  const ids = [...new Set(userIds.filter(Boolean))]
-  if (ids.length === 0) {
-    return new Map()
+  try {
+    const ids = [...new Set(userIds.filter(Boolean))]
+    if (ids.length === 0) {
+      return new Map()
+    }
+
+    const users = await db
+      .collection('users')
+      .find(
+        { id: { $in: ids } },
+        { projection: { _id: 0, id: 1, userNumber: 1, fullName: 1 } }
+      )
+      .toArray()
+
+    logDebug({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'loadUserContexts',
+      message: SUCCESS,
+      data: { count: users.length }
+    })
+    return new Map(users.map((user) => [user.id, user]))
+  } catch (error) {
+    logError({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'loadUserContexts',
+      message: FAILURE,
+      error
+    })
+    throw error
   }
-
-  const users = await db
-    .collection('users')
-    .find(
-      { id: { $in: ids } },
-      { projection: { _id: 0, id: 1, userNumber: 1, fullName: 1 } }
-    )
-    .toArray()
-
-  return new Map(users.map((user) => [user.id, user]))
 }
 
 const referenceDisplay = ({ type, recordId, userId, userContext, vessel }) =>
@@ -99,23 +127,47 @@ export async function recordAuditEvent(
     vessel = null
   }
 ) {
-  const userId = subject?.userId ?? null
-  const userContext = (await loadUserContexts(db, [userId])).get(userId)
-  const type = recordTypes.has(recordType) ? recordType : 'service'
+  try {
+    const userId = subject?.userId ?? null
+    const userContext = (await loadUserContexts(db, [userId])).get(userId)
+    const type = recordTypes.has(recordType) ? recordType : 'service'
 
-  await db.collection(auditCollection).insertOne({
-    eventId: randomUUID(),
-    occurredAt: new Date(),
-    sourceService: 'user-profile',
-    recordType: type,
-    recordReference: {
-      id: recordId,
-      display: referenceDisplay({ type, recordId, userId, userContext, vessel })
-    },
-    action: { code: action, text: actionTexts[action] ?? action },
-    actor: toActor(performedBy),
-    subjectUser: toSubjectUser(userId, userContext),
-    vessel: toVesselContext(vessel, subject, details),
-    details
-  })
+    await db.collection(auditCollection).insertOne({
+      eventId: randomUUID(),
+      occurredAt: new Date(),
+      sourceService: 'user-profile',
+      recordType: type,
+      recordReference: {
+        id: recordId,
+        display: referenceDisplay({
+          type,
+          recordId,
+          userId,
+          userContext,
+          vessel
+        })
+      },
+      action: { code: action, text: actionTexts[action] ?? action },
+      actor: toActor(performedBy),
+      subjectUser: toSubjectUser(userId, userContext),
+      vessel: toVesselContext(vessel, subject, details),
+      details
+    })
+    logInfo({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'recordAuditEvent',
+      message: SUCCESS,
+      data: { action }
+    })
+  } catch (error) {
+    logError({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'recordAuditEvent',
+      message: FAILURE,
+      error
+    })
+    throw error
+  }
 }

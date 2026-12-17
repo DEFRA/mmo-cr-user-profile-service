@@ -1,3 +1,5 @@
+import { logInfo } from '#/common/helpers/logging/trace-log.js'
+
 /**
  * Port for sending invitation emails. The platform-approved provider is not yet
  * selected, so the shipped implementations never send real email:
@@ -9,7 +11,14 @@ export function createInvitationNotifier(provider, logger) {
   if (provider === 'log') {
     return {
       send: async () => {
-        logger.info('Invitation notification requested (log provider)')
+        logInfo({
+          journey: 'INVITATION',
+          entity: 'NOTIFIER',
+          fn: 'send',
+          message: 'REQUESTED',
+          data: { provider: 'log' },
+          logger
+        })
       }
     }
   }

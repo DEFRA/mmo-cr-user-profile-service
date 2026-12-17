@@ -9,6 +9,12 @@ import { apiError } from '#/common/helpers/api-error.js'
 import { recordAuditEvent } from '#/services/audit/auditWriter.js'
 import { getRequiredUser } from '#/services/users/userService.js'
 import { resolveVessel } from '#/services/vesselLinks/vesselLinkService.js'
+import { logError, logInfo } from '#/common/helpers/logging/trace-log.js'
+
+const LOG_JOURNEY = 'NOTES'
+const LOG_ENTITY = 'NOTE'
+const SUCCESS = 'SUCCESS'
+const FAILURE = 'FAILURE'
 
 export const notesCollection = 'notes'
 export const subjectTypes = ['user', 'vessel']
@@ -89,7 +95,7 @@ function replay(existing, requestHash) {
  * by the same author returns the original note without a second note or audit
  * event; reusing the key for a different request is a 409.
  */
-export async function createNote(
+async function persistNote(
   db,
   { subjectType, subjectId, text: rawText },
   { actor, idempotencyKey = null, referenceDataClient }
@@ -150,6 +156,29 @@ export async function createNote(
   })
 
   return { note, created: true }
+}
+
+export async function createNote(db, input, options) {
+  try {
+    const outcome = await persistNote(db, input, options)
+    logInfo({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'createNote',
+      message: SUCCESS,
+      data: { created: outcome.created }
+    })
+    return outcome
+  } catch (error) {
+    logError({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'createNote',
+      message: FAILURE,
+      error
+    })
+    throw error
+  }
 }
 
 export async function listNotes(

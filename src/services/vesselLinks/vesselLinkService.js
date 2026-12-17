@@ -14,6 +14,12 @@ import {
   getRequiredUser,
   usersCollection
 } from '#/services/users/userService.js'
+import { logError, logInfo } from '#/common/helpers/logging/trace-log.js'
+
+const LOG_JOURNEY = 'VESSEL-LINK'
+const LOG_ENTITY = 'VESSEL-LINK'
+const SUCCESS = 'SUCCESS'
+const FAILURE = 'FAILURE'
 
 export const vesselLinksCollection = 'vessel-links'
 export const ownerRole = 'Owner (Nominee)'
@@ -92,52 +98,69 @@ export async function createVesselLink(
   { userId, vesselId, role },
   { actor, capabilities, capabilityNames, referenceDataClient }
 ) {
-  assertMayManage(capabilities, role, capabilityNames)
-
-  const user = await getRequiredUser(db, userId)
-  if (user.status === 'deactivated') {
-    throw apiError(
-      HTTP_CONFLICT,
-      'USER_DEACTIVATED',
-      'A deactivated user cannot be linked to a vessel'
-    )
-  }
-
-  const vesselSnapshot = await resolveVessel(referenceDataClient, vesselId)
-  const link = {
-    id: randomUUID(),
-    userId,
-    vesselId,
-    role,
-    linkedAt: new Date(),
-    linkedBy: actor,
-    vesselSnapshot
-  }
-
   try {
-    await db.collection(vesselLinksCollection).insertOne({ ...link })
-  } catch (error) {
-    if (error?.code === MONGO_DUPLICATE_KEY) {
+    assertMayManage(capabilities, role, capabilityNames)
+
+    const user = await getRequiredUser(db, userId)
+    if (user.status === 'deactivated') {
       throw apiError(
         HTTP_CONFLICT,
-        'LINK_ALREADY_EXISTS',
-        'The user is already linked to this vessel'
+        'USER_DEACTIVATED',
+        'A deactivated user cannot be linked to a vessel'
       )
     }
+
+    const vesselSnapshot = await resolveVessel(referenceDataClient, vesselId)
+    const link = {
+      id: randomUUID(),
+      userId,
+      vesselId,
+      role,
+      linkedAt: new Date(),
+      linkedBy: actor,
+      vesselSnapshot
+    }
+
+    try {
+      await db.collection(vesselLinksCollection).insertOne({ ...link })
+    } catch (error) {
+      if (error?.code === MONGO_DUPLICATE_KEY) {
+        throw apiError(
+          HTTP_CONFLICT,
+          'LINK_ALREADY_EXISTS',
+          'The user is already linked to this vessel'
+        )
+      }
+      throw error
+    }
+
+    await recordAuditEvent(db, {
+      action: 'VESSEL_ADDED_TO_USER',
+      recordType: 'user',
+      recordId: link.userId,
+      performedBy: actor,
+      subject: { userId, vesselId },
+      vessel: { id: vesselId, ...vesselSnapshot },
+      details: { role, vesselSnapshot }
+    })
+
+    logInfo({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'createVesselLink',
+      message: SUCCESS
+    })
+    return link
+  } catch (error) {
+    logError({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'createVesselLink',
+      message: FAILURE,
+      error
+    })
     throw error
   }
-
-  await recordAuditEvent(db, {
-    action: 'VESSEL_ADDED_TO_USER',
-    recordType: 'user',
-    recordId: link.userId,
-    performedBy: actor,
-    subject: { userId, vesselId },
-    vessel: { id: vesselId, ...vesselSnapshot },
-    details: { role, vesselSnapshot }
-  })
-
-  return link
 }
 
 export async function removeVesselLink(
@@ -145,29 +168,46 @@ export async function removeVesselLink(
   linkId,
   { actor, capabilities, capabilityNames }
 ) {
-  const links = db.collection(vesselLinksCollection)
-  const link = await links.findOne({ id: linkId }, { projection })
+  try {
+    const links = db.collection(vesselLinksCollection)
+    const link = await links.findOne({ id: linkId }, { projection })
 
-  if (!link) {
-    throw apiError(HTTP_NOT_FOUND, 'LINK_NOT_FOUND', 'Link not found')
+    if (!link) {
+      throw apiError(HTTP_NOT_FOUND, 'LINK_NOT_FOUND', 'Link not found')
+    }
+
+    assertMayManage(capabilities, link.role, capabilityNames)
+
+    const { deletedCount } = await links.deleteOne({ id: linkId })
+    if (deletedCount === 0) {
+      return
+    }
+
+    await recordAuditEvent(db, {
+      action: 'VESSEL_REMOVED_FROM_USER',
+      recordType: 'user',
+      recordId: link.userId,
+      performedBy: actor,
+      subject: { userId: link.userId, vesselId: link.vesselId },
+      vessel: { id: link.vesselId, ...link.vesselSnapshot },
+      details: { role: link.role, vesselSnapshot: link.vesselSnapshot }
+    })
+    logInfo({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'removeVesselLink',
+      message: SUCCESS
+    })
+  } catch (error) {
+    logError({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'removeVesselLink',
+      message: FAILURE,
+      error
+    })
+    throw error
   }
-
-  assertMayManage(capabilities, link.role, capabilityNames)
-
-  const { deletedCount } = await links.deleteOne({ id: linkId })
-  if (deletedCount === 0) {
-    return
-  }
-
-  await recordAuditEvent(db, {
-    action: 'VESSEL_REMOVED_FROM_USER',
-    recordType: 'user',
-    recordId: link.userId,
-    performedBy: actor,
-    subject: { userId: link.userId, vesselId: link.vesselId },
-    vessel: { id: link.vesselId, ...link.vesselSnapshot },
-    details: { role: link.role, vesselSnapshot: link.vesselSnapshot }
-  })
 }
 
 export async function listVesselLinks(

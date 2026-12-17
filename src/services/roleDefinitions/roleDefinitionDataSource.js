@@ -4,6 +4,12 @@ import { fileURLToPath } from 'node:url'
 import Boom from '@hapi/boom'
 
 import { roleDefinitionsSchema } from '#/services/roleDefinitions/roleDefinitionSchema.js'
+import { logError, logInfo } from '#/common/helpers/logging/trace-log.js'
+
+const LOG_JOURNEY = 'ROLE-DEFINITIONS'
+const LOG_ENTITY = 'DEFINITIONS-FILE'
+const SUCCESS = 'SUCCESS'
+const FAILURE = 'FAILURE'
 
 const defaultDataPath = fileURLToPath(
   new URL('../../data/roles-definitions.json', import.meta.url)
@@ -45,21 +51,40 @@ export function validateRoleDefinitionsDocument(document) {
  * Returns an immutable in-memory representation that cannot be mutated by callers.
  */
 export function loadRoleDefinitions(path = defaultDataPath) {
-  let raw
-
   try {
-    raw = readFileSync(path, 'utf-8')
-  } catch {
-    throw Boom.internal('Mock role-definitions data could not be read')
+    let raw
+
+    try {
+      raw = readFileSync(path, 'utf-8')
+    } catch {
+      throw Boom.internal('Mock role-definitions data could not be read')
+    }
+
+    let parsed
+
+    try {
+      parsed = JSON.parse(raw)
+    } catch {
+      throw Boom.internal('Mock role-definitions data is not valid JSON')
+    }
+
+    const document = validateRoleDefinitionsDocument(parsed)
+    logInfo({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'loadRoleDefinitions',
+      message: SUCCESS,
+      data: { itemCount: document.roles.length }
+    })
+    return document
+  } catch (error) {
+    logError({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'loadRoleDefinitions',
+      message: FAILURE,
+      error
+    })
+    throw error
   }
-
-  let parsed
-
-  try {
-    parsed = JSON.parse(raw)
-  } catch {
-    throw Boom.internal('Mock role-definitions data is not valid JSON')
-  }
-
-  return validateRoleDefinitionsDocument(parsed)
 }
