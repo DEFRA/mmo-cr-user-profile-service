@@ -4,7 +4,8 @@ import { fileURLToPath } from 'node:url'
 import Boom from '@hapi/boom'
 
 import { userRoleAssignmentSchema } from '#/services/userRoles/userRoleSchema.js'
-import { logError, logInfo } from '#/common/helpers/logging/trace-log.js'
+import { logFailure } from '#/common/helpers/logging/log-failure.js'
+import { logInfo } from '#/common/helpers/logging/trace-log.js'
 
 const LOG_JOURNEY = 'ROLE-ASSIGNMENTS'
 const LOG_ENTITY = 'ASSIGNMENTS-FILE'
@@ -74,7 +75,7 @@ export function loadUserRoleAssignments(path = defaultDataPath) {
     })
     return document
   } catch (error) {
-    logError({
+    logFailure({
       journey: LOG_JOURNEY,
       entity: LOG_ENTITY,
       fn: 'loadUserRoleAssignments',

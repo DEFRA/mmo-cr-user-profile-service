@@ -4,7 +4,8 @@ import { fileURLToPath } from 'node:url'
 import Boom from '@hapi/boom'
 
 import { roleDefinitionsSchema } from '#/services/roleDefinitions/roleDefinitionSchema.js'
-import { logError, logInfo } from '#/common/helpers/logging/trace-log.js'
+import { logFailure } from '#/common/helpers/logging/log-failure.js'
+import { logInfo } from '#/common/helpers/logging/trace-log.js'
 
 const LOG_JOURNEY = 'ROLE-DEFINITIONS'
 const LOG_ENTITY = 'DEFINITIONS-FILE'
@@ -78,7 +79,7 @@ export function loadRoleDefinitions(path = defaultDataPath) {
     })
     return document
   } catch (error) {
-    logError({
+    logFailure({
       journey: LOG_JOURNEY,
       entity: LOG_ENTITY,
       fn: 'loadRoleDefinitions',

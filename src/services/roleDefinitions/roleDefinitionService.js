@@ -1,5 +1,6 @@
 import { loadRoleDefinitions } from '#/services/roleDefinitions/roleDefinitionDataSource.js'
-import { logDebug, logError } from '#/common/helpers/logging/trace-log.js'
+import { logFailure } from '#/common/helpers/logging/log-failure.js'
+import { logDebug } from '#/common/helpers/logging/trace-log.js'
 
 const LOG_JOURNEY = 'ROLE-DEFINITIONS'
 const LOG_ENTITY = 'DEFINITIONS'
@@ -67,7 +68,7 @@ export function getRoleDefinitionsForService(serviceId) {
     })
     return result
   } catch (error) {
-    logError({
+    logFailure({
       journey: LOG_JOURNEY,
       entity: LOG_ENTITY,
       fn: 'getRoleDefinitionsForService',

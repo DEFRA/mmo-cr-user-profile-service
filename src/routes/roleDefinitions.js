@@ -1,6 +1,7 @@
 import { roleLookupAuth } from '#/plugins/auth.js'
 import { getRoleDefinitionsForService } from '#/services/roleDefinitions/roleDefinitionService.js'
-import { logError, logInfo } from '#/common/helpers/logging/trace-log.js'
+import { logFailure } from '#/common/helpers/logging/log-failure.js'
+import { logDebug } from '#/common/helpers/logging/trace-log.js'
 
 const LOG_JOURNEY = 'ROLE-DEFINITIONS-API'
 const LOG_ENTITY = 'ROLE-DEFINITIONS'
@@ -18,7 +19,7 @@ export const roleDefinitions = {
       const { schemaVersion, definitionsVersion, updatedAt, roles } =
         getRoleDefinitionsForService(serviceId)
 
-      logInfo({
+      logDebug({
         journey: LOG_JOURNEY,
         entity: LOG_ENTITY,
         fn: 'roleDefinitionsHandler',
@@ -34,7 +35,7 @@ export const roleDefinitions = {
         roles
       })
     } catch (error) {
-      logError({
+      logFailure({
         journey: LOG_JOURNEY,
         entity: LOG_ENTITY,
         fn: 'roleDefinitionsHandler',

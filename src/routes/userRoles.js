@@ -1,6 +1,7 @@
 import { roleLookupAuth } from '#/plugins/auth.js'
 import { lookupRolesForPrincipal } from '#/services/userRoles/roleLookupService.js'
-import { logError, logInfo } from '#/common/helpers/logging/trace-log.js'
+import { logFailure } from '#/common/helpers/logging/log-failure.js'
+import { logDebug } from '#/common/helpers/logging/trace-log.js'
 
 const LOG_JOURNEY = 'ROLE-ASSIGNMENTS-API'
 const LOG_ENTITY = 'ROLE-ASSIGNMENTS'
@@ -16,7 +17,7 @@ export const userRoles = {
       const { entraObjectId } = request.params
       const result = await lookupRolesForPrincipal(request.db, entraObjectId)
 
-      logInfo({
+      logDebug({
         journey: LOG_JOURNEY,
         entity: LOG_ENTITY,
         fn: 'roleAssignmentsHandler',
@@ -26,7 +27,7 @@ export const userRoles = {
       })
       return h.response(result)
     } catch (error) {
-      logError({
+      logFailure({
         journey: LOG_JOURNEY,
         entity: LOG_ENTITY,
         fn: 'roleAssignmentsHandler',

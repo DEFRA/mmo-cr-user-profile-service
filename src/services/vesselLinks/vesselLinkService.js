@@ -14,7 +14,8 @@ import {
   getRequiredUser,
   usersCollection
 } from '#/services/users/userService.js'
-import { logError, logInfo } from '#/common/helpers/logging/trace-log.js'
+import { logFailure } from '#/common/helpers/logging/log-failure.js'
+import { logInfo } from '#/common/helpers/logging/trace-log.js'
 
 const LOG_JOURNEY = 'VESSEL-LINK'
 const LOG_ENTITY = 'VESSEL-LINK'
@@ -152,7 +153,7 @@ export async function createVesselLink(
     })
     return link
   } catch (error) {
-    logError({
+    logFailure({
       journey: LOG_JOURNEY,
       entity: LOG_ENTITY,
       fn: 'createVesselLink',
@@ -199,7 +200,7 @@ export async function removeVesselLink(
       message: SUCCESS
     })
   } catch (error) {
-    logError({
+    logFailure({
       journey: LOG_JOURNEY,
       entity: LOG_ENTITY,
       fn: 'removeVesselLink',

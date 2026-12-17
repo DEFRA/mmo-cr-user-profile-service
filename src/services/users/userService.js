@@ -9,15 +9,13 @@ import {
   MONGO_DUPLICATE_KEY
 } from '#/common/constants/http-status.js'
 import { recordAuditEvent } from '#/services/audit/auditWriter.js'
+import { toListItem } from '#/services/users/userRepresentation.js'
 import {
   validateAmendUser,
   validateCreateUser
 } from '#/services/users/userValidation.js'
-import {
-  logDebug,
-  logError,
-  logInfo
-} from '#/common/helpers/logging/trace-log.js'
+import { logFailure } from '#/common/helpers/logging/log-failure.js'
+import { logDebug, logInfo } from '#/common/helpers/logging/trace-log.js'
 
 const LOG_JOURNEY = 'PROFILE'
 const LOG_ENTITY = 'ACCOUNT'
@@ -26,8 +24,6 @@ const FAILURE = 'FAILURE'
 
 const trace = (level, fn, message, fields) =>
   level({ journey: LOG_JOURNEY, entity: LOG_ENTITY, fn, message, ...fields })
-
-import { toListItem } from '#/services/users/userRepresentation.js'
 
 export { toUserRepresentation } from '#/services/users/userRepresentation.js'
 
@@ -148,7 +144,7 @@ export async function createUser(db, payload, actor) {
     trace(logInfo, 'createUser', SUCCESS, { data: { version: user.version } })
     return user
   } catch (error) {
-    trace(logError, 'createUser', FAILURE, { error })
+    trace(logFailure, 'createUser', FAILURE, { error })
     throw error
   }
 }
@@ -161,7 +157,7 @@ export async function findUserById(db, userId) {
     trace(logDebug, 'findUserById', SUCCESS, { data: { found: Boolean(user) } })
     return user
   } catch (error) {
-    trace(logError, 'findUserById', FAILURE, { error })
+    trace(logFailure, 'findUserById', FAILURE, { error })
     throw error
   }
 }
@@ -176,7 +172,7 @@ export async function findUserBySubject(db, subjectId) {
     })
     return user
   } catch (error) {
-    trace(logError, 'findUserBySubject', FAILURE, { error })
+    trace(logFailure, 'findUserBySubject', FAILURE, { error })
     throw error
   }
 }
@@ -296,7 +292,7 @@ export async function listUsers(db, query, { canSeeContact }) {
       totalPages: Math.ceil(totalItems / pageSize)
     }
   } catch (error) {
-    trace(logError, 'listUsers', FAILURE, { error })
+    trace(logFailure, 'listUsers', FAILURE, { error })
     throw error
   }
 }
@@ -376,7 +372,7 @@ export async function amendUser(db, userId, payload, options) {
     trace(logInfo, 'amendUser', SUCCESS, { data: { version: result.version } })
     return result
   } catch (error) {
-    trace(logError, 'amendUser', FAILURE, { error })
+    trace(logFailure, 'amendUser', FAILURE, { error })
     throw error
   }
 }
@@ -444,7 +440,7 @@ export async function deactivateUser(db, userId, { actor }) {
     trace(logInfo, 'deactivateUser', SUCCESS)
     return updated ?? getRequiredUser(db, userId)
   } catch (error) {
-    trace(logError, 'deactivateUser', FAILURE, { error })
+    trace(logFailure, 'deactivateUser', FAILURE, { error })
     throw error
   }
 }
@@ -482,7 +478,7 @@ export async function reactivateUser(db, userId, { actor }) {
     })
     return updated
   } catch (error) {
-    trace(logError, 'reactivateUser', FAILURE, { error })
+    trace(logFailure, 'reactivateUser', FAILURE, { error })
     throw error
   }
 }

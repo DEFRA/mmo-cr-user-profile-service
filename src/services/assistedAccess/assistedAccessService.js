@@ -12,11 +12,8 @@ import { config } from '#/config.js'
 import { recordAuditEvent } from '#/services/audit/auditWriter.js'
 import { toActorSnapshot } from '#/services/staff/staffService.js'
 import { getRequiredUser } from '#/services/users/userService.js'
-import {
-  logDebug,
-  logError,
-  logInfo
-} from '#/common/helpers/logging/trace-log.js'
+import { logFailure } from '#/common/helpers/logging/log-failure.js'
+import { logDebug, logInfo } from '#/common/helpers/logging/trace-log.js'
 
 const LOG_JOURNEY = 'ASSISTED-ACCESS'
 const LOG_ENTITY = 'GRANT'
@@ -173,7 +170,7 @@ export async function createGrant(db, userId, staff) {
       launchUrl
     }
   } catch (error) {
-    logError({
+    logFailure({
       journey: LOG_JOURNEY,
       entity: LOG_ENTITY,
       fn: 'createGrant',
@@ -231,7 +228,7 @@ export async function validateGrant(db, grantId, { now = new Date() } = {}) {
         status === 'active' ? Math.min(MAX_CACHE_SECONDS, secondsLeft) : 0
     }
   } catch (error) {
-    logError({
+    logFailure({
       journey: LOG_JOURNEY,
       entity: LOG_ENTITY,
       fn: 'validateGrant',
@@ -287,7 +284,7 @@ export async function revokeGrant(
       message: SUCCESS
     })
   } catch (error) {
-    logError({
+    logFailure({
       journey: LOG_JOURNEY,
       entity: LOG_ENTITY,
       fn: 'revokeGrant',
