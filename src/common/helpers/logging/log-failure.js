@@ -1,3 +1,4 @@
+import { HTTP_INTERNAL_SERVER_ERROR } from '#/common/constants/http-status.js'
 import { logError, logWarn } from './trace-log.js'
 
 /**
@@ -6,11 +7,10 @@ import { logError, logWarn } from './trace-log.js'
  * @param {{journey?: string, reference?: string, entity?: string, fn?: string, message?: string, error?: unknown, logger?: object}} entry
  */
 export function logFailure(entry) {
-  const { error } = entry
-  if (error?.isBoom && error.output.statusCode < 500) {
+  const { error, ...rest } = entry
+  if (error?.isBoom && error.output.statusCode < HTTP_INTERNAL_SERVER_ERROR) {
     logWarn({
-      ...entry,
-      error: undefined,
+      ...rest,
       data: {
         statusCode: error.output.statusCode,
         code: error.output.payload?.error?.code
