@@ -34,6 +34,11 @@ export function toUserRepresentation(user, { canSeeContact }) {
     updatedAt: user.updatedAt
   }
 
+  // Users created before userVessels existed have no such property
+  if (user.userVessels) {
+    representation.userVessels = user.userVessels
+  }
+
   return canSeeContact
     ? representation
     : { ...representation, contactDetailsRestricted: true }

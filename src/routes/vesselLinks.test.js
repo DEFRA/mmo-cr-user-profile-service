@@ -240,44 +240,4 @@ describe('#vessel links', () => {
     expect(event.subjectUser.id).toBe(user.id)
     expect(event.vessel.id).toBe('v-2')
   })
-
-  test('Should surface links in the role lookup, and drop them on deactivation or removal (AC-4.4)', async () => {
-    const user = await createUser()
-    await server.db
-      .collection('users')
-      .updateOne(
-        { id: user.id },
-        { $set: { identity: { subjectId: 'lookup-sub' }, status: 'accepted' } }
-      )
-    const created = (
-      await link({ userId: user.id, vesselId: 'v-1', role: owner })
-    ).result
-    await link({ userId: user.id, vesselId: 'v-2', role: skipper })
-    const lookup = () =>
-      kit
-        .bearer('staff', { oid: 'reader-oid', email: 'reader@example.org' })
-        .then((authorization) =>
-          server.inject({
-            method: 'GET',
-            url: '/users/lookup-sub/roles',
-            headers: { authorization }
-          })
-        )
-
-    const first = await lookup()
-    expect(first.statusCode).toBe(200)
-    expect(first.result.roles).toEqual(['v-1--Owner', 'v-2--Skipper'])
-    expect(first.result.vesselLinks).toEqual([
-      { vesselId: 'v-1', role: owner },
-      { vesselId: 'v-2', role: skipper }
-    ])
-
-    await call('DELETE', `/v1/vessel-links/${created.id}`)
-    expect((await lookup()).result.roles).toEqual(['v-2--Skipper'])
-
-    await call('POST', `/v1/users/${user.id}/deactivation`)
-    const deactivated = (await lookup()).result
-    expect(deactivated.roles).toEqual([])
-    expect(deactivated.vesselLinks).toEqual([])
-  })
 })

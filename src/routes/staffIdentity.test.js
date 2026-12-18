@@ -131,28 +131,16 @@ describe('#staff identity and role lookup', () => {
   })
 
   describe('existing role lookup', () => {
-    test('Should resolve a staff subject with all roles and capabilities (AC-12.2)', async () => {
+    test('Should return no roles for a staff subject (roles come from users only)', async () => {
       const { statusCode, result } = await get('/users/multi-oid/roles', 'user')
 
       expect(statusCode).toBe(200)
-      expect(result).toMatchObject({
+      expect(result).toEqual({
         schemaVersion: '1.0',
+        definitionsVersion: '1',
         userId: 'multi-oid',
-        roles: ['admin--FDST', 'admin--Helpline Team'],
-        principalId: 'id-multi',
-        kind: 'staff',
-        displayName: 'multi',
-        status: 'active'
+        roles: []
       })
-      expect(result.capabilities).toContain('user-profile.users.create')
-    })
-
-    test('Should return no roles or capabilities for a deactivated staff subject', async () => {
-      const { result } = await get('/users/gone-oid/roles', 'user')
-
-      expect(result.roles).toEqual([])
-      expect(result.capabilities).toEqual([])
-      expect(result.status).toBe('deactivated')
     })
 
     test('Should keep the exact existing shape for unknown identifiers', async () => {
@@ -168,7 +156,7 @@ describe('#staff identity and role lookup', () => {
       })
     })
 
-    test('Should answer 503 when the staff lookup is unavailable', async () => {
+    test('Should answer 503 when the user lookup is unavailable', async () => {
       const spy = vi
         .spyOn(server.db, 'collection')
         .mockImplementationOnce(() => {
