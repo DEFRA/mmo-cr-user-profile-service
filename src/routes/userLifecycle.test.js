@@ -404,23 +404,29 @@ describe('#user lifecycle and invitations', () => {
 
   describe('role lookup for persisted users', () => {
     test('Should return the user principal, and nothing effective once deactivated', async () => {
-      const { result } = await create()
-      await accept(latestToken(), 'subject:lookup-1')
+      const { result } = await create({
+        userVessels: [{ id: 'v-1', legacyId: 'L1', role: 'Owner' }]
+      })
 
-      const active = await call('GET', '/users/lookup-1/roles', { as: 'user' })
+      const active = await call('GET', `/users/${result.id}/roles`, {
+        as: 'user'
+      })
       await call('POST', `/v1/users/${result.id}/deactivation`)
-      const gone = await call('GET', '/users/lookup-1/roles', { as: 'user' })
+      const gone = await call('GET', `/users/${result.id}/roles`, {
+        as: 'user'
+      })
 
       expect(active.result).toMatchObject({
         principalId: result.id,
         kind: 'user',
-        status: 'accepted',
-        roles: [],
+        status: 'invited',
+        roles: ['v-1--Owner'],
         capabilities: [],
-        vesselLinks: []
+        vesselLinks: [{ vesselId: 'v-1', role: 'Owner' }]
       })
       expect(gone.result).toMatchObject({
         status: 'deactivated',
+        roles: [],
         capabilities: [],
         vesselLinks: []
       })

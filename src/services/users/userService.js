@@ -120,6 +120,7 @@ export async function createUser(db, payload, actor) {
         expiresAt: null
       },
       identity: null,
+      ...(input.userVessels && { userVessels: input.userVessels }),
       version: 1,
       updatedAt: now
     }

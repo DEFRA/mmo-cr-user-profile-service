@@ -105,6 +105,48 @@ describe('#users routes', () => {
       expect(result.createdBy.displayName).toBe('fdst')
     })
 
+    test('Should persist and return userVessels, and omit them when not supplied', async () => {
+      const userVessels = [{ id: 'v-1', legacyId: 'BM45', role: 'Owner' }]
+      const withVessels = await create({
+        email: 'vessels@example.org',
+        userVessels
+      })
+      const without = await create({ email: 'novessels@example.org' })
+      const stored = await server.db
+        .collection('users')
+        .findOne({ id: without.result.id })
+      const fetched = await call('GET', `/v1/users/${withVessels.result.id}`)
+
+      expect(withVessels.statusCode).toBe(201)
+      expect(withVessels.result.userVessels).toEqual(userVessels)
+      expect(fetched.result.userVessels).toEqual(userVessels)
+      expect(without.result).not.toHaveProperty('userVessels')
+      expect(stored).not.toHaveProperty('userVessels')
+    })
+
+    test.each([
+      ['not an array', 'v-1'],
+      ['an item missing legacyId', [{ id: 'v-1', role: 'Owner' }]],
+      [
+        'an item with a non-string role',
+        [{ id: 'v-1', legacyId: 'BM45', role: 1 }]
+      ],
+      [
+        'an item with an unknown key',
+        [{ id: 'v-1', legacyId: 'BM45', role: 'Owner', extra: true }]
+      ]
+    ])('Should reject userVessels that is %s', async (_name, userVessels) => {
+      const { statusCode, result } = await create({
+        email: 'badvessels@example.org',
+        userVessels
+      })
+
+      expect(statusCode).toBe(422)
+      expect(result.error.details).toEqual([
+        expect.objectContaining({ field: 'userVessels' })
+      ])
+    })
+
     test('Should list every field error (AC-2.1)', async () => {
       const { statusCode, result } = await call('POST', '/v1/users', {
         payload: {
@@ -348,6 +390,14 @@ describe('#users routes', () => {
       expect(event.details).toEqual({ fields: ['fullName', 'telephone'] })
       expect(JSON.stringify(event)).not.toContain('0123 4567')
       expect(JSON.stringify(event)).not.toContain('@example.org')
+    })
+
+    test('Should amend userVessels', async () => {
+      const userVessels = [{ id: 'v-2', legacyId: 'PH1', role: 'Skipper' }]
+      const { statusCode, result } = await patch({ userVessels })
+
+      expect(statusCode).toBe(200)
+      expect(result.userVessels).toEqual(userVessels)
     })
 
     test('Should return 412 for a stale If-Match and change nothing (AC-2.4)', async () => {

@@ -124,7 +124,7 @@ git config --global core.autocrlf false
 | `GET: /example    `                            | Example API (remove as needed)                                                                |
 | `GET: /example/<id>`                           | Example API (remove as needed)                                                                |
 | `POST: /identity/token-claims`                 | Mock User Profile Service — Entra token-claims enrichment (unauthenticated, development mock) |
-| `GET: /users/<entraObjectId>/roles`            | Mock User Profile Service — assigned user roles (valid JWT required, development mock)        |
+| `GET: /users/<entraObjectId>/roles`            | User roles from the stored user's `userVessels` (valid JWT required)                          |
 | `GET: /roles-definitions/services/<serviceId>` | Mock User Profile Service — role-to-capability definitions (valid JWT required, dev mock)     |
 | `POST/GET: /v1/staff`                          | Staff provisioning (staff token with `user-profile.staff.manage`)                             |
 | `GET: /v1/staff/<id>`                          | Retrieve a staff member (`user-profile.staff.manage`)                                         |
@@ -176,9 +176,7 @@ operations append events (for example `STAFF_PROVISIONED`) to `audit-events`.
   Unprovisioned callers get 403 `STAFF_NOT_PROVISIONED`; deactivated get 403 `STAFF_DEACTIVATED`.
 - `GET /v1/admin-roles` (any staff) lists roles; `capabilities` are included only for holders of
   `user-profile.staff.manage`.
-- `GET /users/{id}/roles` is unchanged for existing users. For a staff subject it additionally returns
-  `principalId`, `kind: "staff"`, `displayName`, `status` and `capabilities` (roles formatted
-  `admin--<Role Name>`); deactivated staff get empty roles and capabilities.
+- `GET /users/{id}/roles` no longer resolves staff subjects; staff identifiers return an empty role list.
 
 ## Users (admin API)
 
@@ -195,6 +193,8 @@ Staff-only (`kind: staff`) endpoints, capability-checked against locally stored 
 - `GET /v1/users` supports `s`, `status`, `assistedDigital`, `administration`, `ids` (max 100, ignores other filters), `notLinkedToVesselId`, `view=lookup`, `page`, `pageSize` (max 100, default 10) and `sort` (`fullName`, `createdAt`, `status`, `-` prefix). Deactivated users are excluded unless `s` is non-empty or `status=deactivated`.
 - Callers without `users.read-contact-details` never receive `email`, `telephone` or the invitation recipient (returned `null` with `contactDetailsRestricted: true`) and search by name only. Responses containing contact details are `Cache-Control: no-store`.
 - Deactivated users cannot be amended (409 `USER_DEACTIVATED`).
+- `userVessels` (optional on create and `PATCH`; max 100) is an array of `{ id, legacyId, role }` strings, all required and no other keys. Users without it remain valid; the property is omitted from responses when absent.
+- `GET /users/{id}/roles` matches `{id}` to the user's `id` and returns `roles` as `<userVessels.id>--<userVessels.role>` (sorted), plus `principalId`, `kind: "user"`, `displayName`, `status`, `capabilities: []` and `vesselLinks: [{ vesselId, role }]` derived from `userVessels`. Unknown users, users without `userVessels` and deactivated users get `roles: []`. `/identity/token-claims` still uses the mock JSON.
 - FDST "limited" amendment/deactivation is not defined in the PRD (R-4.5), so callers holding only `amend-limited` / `deactivate-limited` get 403 `ROLE_NOT_PERMITTED` until the permitted fields and conditions are agreed.
 - User numbers come from an atomic counter (`counters` collection). Search uses an escaped, bounded `contains` match over normalised name, email and telephone fields; revisit with a text/n-gram index if volumes require it.
 
@@ -222,7 +222,7 @@ Staff-only (`kind: staff`) endpoints, capability-checked against locally stored 
 | `DELETE /v1/vessel-links/{linkId}` | Same rules as create; hard delete, history kept in the audit log       |
 
 - Body `{ userId, vesselId, role }`, role `Owner (Nominee)` or `Skipper (Master)`; one link per user and vessel (409 `LINK_ALREADY_EXISTS`); unknown vessel 422 `UNKNOWN_VESSEL`; inactive 422 `VESSEL_INACTIVE`; deactivated user 409 `USER_DEACTIVATED`; a restricted caller gets 403 `ROLE_NOT_PERMITTED`.
-- Links appear immediately in the existing `GET /users/{id}/roles` lookup as `<vesselId>--Owner|Skipper` plus `vesselLinks`; deactivated users get none. Removing a link never touches catch records.
+- Links are not used by `GET /users/{id}/roles` (see `userVessels`). Removing a link never touches catch records.
 - Vessels are validated through an injectable Reference Data client (`server.app.referenceDataClient`). The HTTP contract and credential are not yet approved, so the default fails closed with 503 `REFERENCE_DATA_UNAVAILABLE` and links cannot be created in a live environment until an adapter is provided.
 
 ## Audit log and history
