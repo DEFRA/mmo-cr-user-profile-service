@@ -8,6 +8,12 @@ import {
   logError,
   logWarn
 } from '#/common/helpers/logging/trace-log.js'
+import {
+  bypassCredentials,
+  isStaffAuthBypassActive,
+  staffAuthBypassEnvironments,
+  staffAuthStrategy
+} from '#/services/staff/staffAuthBypass.js'
 
 const LOG_JOURNEY = 'AUTHENTICATION'
 const LOG_ENTITY = 'ACCESS-TOKEN'
@@ -18,6 +24,7 @@ const DENIED = 'DENIED'
 const bearerPattern = /^Bearer ([A-Za-z0-9\-._~+/]+=*)$/
 
 export const authStrategy = 'entra-jwt'
+export { staffAuthStrategy }
 
 // TEMPORARY: route `auth` option for the role lookup endpoints. Returns `false` (no
 // token verification) only while AUTH_BYPASS_TOKEN_VERIFICATION is true. To restore
@@ -27,6 +34,26 @@ export function roleLookupAuth(
   bypass = config.get('auth.bypassTokenVerification')
 ) {
   return bypass ? false : authStrategy
+}
+
+function logBypassStatus(server) {
+  if (!config.get('auth.staffBypassEnabled')) {
+    return
+  }
+
+  const permitted = isStaffAuthBypassActive()
+
+  logWarn({
+    journey: LOG_JOURNEY,
+    entity: 'STAFF-BYPASS',
+    fn: 'register',
+    message: permitted ? 'ACTIVE' : 'REFUSED',
+    data: {
+      environment: config.get('cdpEnvironment'),
+      permittedEnvironments: staffAuthBypassEnvironments
+    },
+    logger: server.logger
+  })
 }
 
 // Registers the `entra-jwt` strategy. Credentials carry only the tenant-derived
@@ -39,7 +66,7 @@ export const auth = {
         resolveEntraConfig(options?.entra ?? config.get('entra'))
       )
 
-      server.auth.scheme('entra-bearer', () => ({
+      const bearerScheme = () => ({
         authenticate: async (request, h) => {
           const match = bearerPattern.exec(request.headers.authorization ?? '')
 
@@ -94,9 +121,38 @@ export const auth = {
             throw Boom.unauthorized(null, 'Bearer')
           }
         }
-      }))
+      })
+
+      server.auth.scheme('entra-bearer', bearerScheme)
+
+      // Used only by staff-only routes. With the temporary bypass active it skips token
+      // verification entirely; otherwise it behaves exactly like `entra-bearer`.
+      server.auth.scheme('entra-staff-bearer', (scheme, schemeOptions) => {
+        const bearer = bearerScheme(scheme, schemeOptions)
+
+        return {
+          authenticate: (request, h) => {
+            if (!isStaffAuthBypassActive()) {
+              return bearer.authenticate(request, h)
+            }
+
+            logWarn({
+              journey: LOG_JOURNEY,
+              entity: LOG_ENTITY,
+              fn: 'authenticate',
+              message: 'STAFF-BYPASS',
+              data: { reason: 'STAFF_AUTH_BYPASS_ACTIVE' },
+              logger: request.logger
+            })
+            return h.authenticated({ credentials: bypassCredentials() })
+          }
+        }
+      })
 
       server.auth.strategy(authStrategy, 'entra-bearer')
+      server.auth.strategy(staffAuthStrategy, 'entra-staff-bearer')
+
+      logBypassStatus(server)
     }
   }
 }

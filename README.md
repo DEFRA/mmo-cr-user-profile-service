@@ -158,6 +158,18 @@ See [ADR 0001](docs/adr/0001-dual-tenant-entra-jwt-authentication.md).
 Startup fails for partial staff configuration or when both tenants share an issuer. Incomplete user
 configuration never authenticates (fail closed). `POST /identity/token-claims` and `/health` remain anonymous.
 
+### Temporary staff authentication bypass (integration testing only)
+
+`STAFF_AUTH_BYPASS_ENABLED` (default `false`; must be exactly `true` or `false`, anything else stops startup)
+lets Admin UI integration tests call every staff-only route without a token. It is **only** honoured when
+`ENVIRONMENT` is `local`, `dev` or `test`; in `prod` and every other environment it is ignored and a startup
+warning records the refusal. When active, staff-only routes (those using the `entra-staff-jwt` strategy) skip
+Entra token verification and staff authorisation and run as the fixed principal `staff-auth-bypass`, which holds
+every staff capability. External-user routes, service-credential routes and `/health` are unaffected. Audit
+entries are attributed to `staff-auth-bypass`. Only enable it in an approved, network-isolated deployment; every
+caller that can reach the service is then a full administrator. See
+[ADR 0006](docs/adr/0006-temporary-staff-auth-bypass.md). Remove it once the Admin UI sends real tokens.
+
 ## Staff, admin roles and capabilities
 
 Staff are provisioned **locally** (collection `staff`); Entra groups and token role claims never grant
