@@ -2,8 +2,10 @@ import convict from 'convict'
 import convictFormatWithValidator from 'convict-format-with-validator'
 
 import { convictValidateMongoUri } from '#/common/helpers/convict/validate-mongo-uri.js'
+import { convictStrictBoolean } from '#/common/helpers/convict/strict-boolean.js'
 
 convict.addFormat(convictValidateMongoUri)
+convict.addFormat(convictStrictBoolean)
 convict.addFormats(convictFormatWithValidator)
 
 const isProduction = process.env.NODE_ENV === 'production'
@@ -126,6 +128,12 @@ export const config = convict({
       format: Boolean,
       default: false,
       env: 'AUTH_BYPASS_TOKEN_VERIFICATION'
+    },
+    staffBypassEnabled: {
+      doc: 'TEMPORARY, integration testing only: when "true" in a permitted environment (local, dev, test) every staff-only route skips Entra token verification and staff authorisation and grants full administrator access. Never active in any other environment, even if set. Must be exactly "true" or "false".',
+      format: 'strict-boolean',
+      default: false,
+      env: 'STAFF_AUTH_BYPASS_ENABLED'
     }
   },
   entra: {

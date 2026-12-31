@@ -1,6 +1,6 @@
 import Joi from 'joi'
 
-import { authStrategy } from '#/plugins/auth.js'
+import { staffAuthStrategy } from '#/plugins/auth.js'
 import { v1FailAction } from '#/common/helpers/api-error.js'
 import { HTTP_CREATED } from '#/common/constants/http-status.js'
 import { listAdminRoles } from '#/services/staff/adminRoleService.js'
@@ -32,14 +32,14 @@ const roleKeys = Joi.array()
 const idParams = Joi.object({ id: Joi.string().guid().required() })
 
 const protectedRoute = (capability, validate) => ({
-  auth: authStrategy,
+  auth: staffAuthStrategy,
   ext: { onPostAuth: requireStaffCapability(capability) },
   validate: { ...validate, failAction: v1FailAction }
 })
 
 // Any provisioned, active staff member (no specific capability)
 const anyStaffRoute = {
-  auth: authStrategy,
+  auth: staffAuthStrategy,
   ext: { onPostAuth: requireStaffCapability() }
 }
 

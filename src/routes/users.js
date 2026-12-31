@@ -1,7 +1,7 @@
 import Joi from 'joi'
 
 import { config } from '#/config.js'
-import { authStrategy } from '#/plugins/auth.js'
+import { staffAuthStrategy } from '#/plugins/auth.js'
 import { apiError, v1FailAction } from '#/common/helpers/api-error.js'
 import {
   HTTP_CREATED,
@@ -67,7 +67,7 @@ const listQuery = Joi.object({
 const bodyObject = Joi.object().unknown(true).required()
 
 export const protectedRoute = (capability, validate) => ({
-  auth: authStrategy,
+  auth: staffAuthStrategy,
   ext: { onPostAuth: requireStaffCapability(capability) },
   validate: { ...validate, failAction: v1FailAction }
 })

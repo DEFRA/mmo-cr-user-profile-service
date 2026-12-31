@@ -1,6 +1,12 @@
 import { apiError } from '#/common/helpers/api-error.js'
 import { HTTP_FORBIDDEN } from '#/common/constants/http-status.js'
 import { resolveStaffPrincipal } from '#/services/staff/staffService.js'
+import {
+  createBypassStaffPrincipal,
+  isBypassCredentials,
+  isStaffAuthBypassActive,
+  staffAuthStrategy
+} from '#/services/staff/staffAuthBypass.js'
 import { logDebug, logWarn } from '#/common/helpers/logging/trace-log.js'
 
 const LOG_JOURNEY = 'AUTHORIZATION'
@@ -27,6 +33,17 @@ export function requireStaffCapability(capability = null) {
 
   return {
     method: async (request, h) => {
+      // TEMPORARY (CRAR-561): only the staff-only strategy can issue bypass credentials, and
+      // the bypass must still be active, so external routes can never reach this branch.
+      if (
+        request.auth.strategy === staffAuthStrategy &&
+        isBypassCredentials(request.auth.credentials) &&
+        isStaffAuthBypassActive()
+      ) {
+        request.app.staff = createBypassStaffPrincipal()
+        return h.continue
+      }
+
       const { kind, subjectId, email } = request.auth.credentials
 
       if (kind !== 'staff') {
