@@ -27,12 +27,6 @@ export const ownerRole = 'Owner (Nominee)'
 export const skipperRole = 'Skipper (Master)'
 export const linkRoles = [ownerRole, skipperRole]
 
-// Names used by the Catch Recording role-definition contract
-export const catchRecordRoleNames = {
-  [ownerRole]: 'Owner',
-  [skipperRole]: 'Skipper'
-}
-
 const DEFAULT_PAGE_SIZE = 10
 const projection = { _id: 0 }
 
@@ -254,12 +248,4 @@ export async function listVesselLinks(
     totalItems,
     totalPages: Math.ceil(totalItems / pageSize)
   }
-}
-
-export async function findLinksForUser(db, userId) {
-  return db
-    .collection(vesselLinksCollection)
-    .find({ userId }, { projection: { _id: 0, vesselId: 1, role: 1 } })
-    .sort({ linkedAt: 1, id: 1 })
-    .toArray()
 }

@@ -16,11 +16,23 @@ const MAX_NAME = 200
 const MAX_EMAIL = 254
 const MAX_PHONE = 20
 const MAX_ADDRESS_LINE = 100
+const MAX_USER_VESSELS = 100
+const MAX_VESSEL_FIELD = 100
 const POSTCODE_INWARD_LENGTH = 3
 
 const telephonePattern = /^[0-9\s+()-]+$/
 const postcodePattern = /^[A-Z]{1,2}\d[A-Z\d]?\d[A-Z]{2}$/
 const emailSchema = Joi.string().email()
+const vesselField = Joi.string().trim().max(MAX_VESSEL_FIELD).required()
+const userVesselsSchema = Joi.array()
+  .items(
+    Joi.object({
+      id: vesselField,
+      legacyId: vesselField,
+      role: vesselField
+    })
+  )
+  .max(MAX_USER_VESSELS)
 
 const messages = {
   fullName: 'Enter a full name or company name',
@@ -31,7 +43,8 @@ const messages = {
   'address.townOrCity': 'Enter a town or city',
   'address.postcode': 'Enter a postcode',
   administration: 'Select an administration',
-  channel: 'Select a channel'
+  channel: 'Select a channel',
+  userVessels: 'Enter vessels with an id, legacy id and role'
 }
 
 const fail = (errors, field, code) =>
@@ -166,6 +179,16 @@ function checkEnum(errors, field, value, allowed) {
   return value
 }
 
+function checkUserVessels(errors, value) {
+  const { error, value: userVessels } = userVesselsSchema.validate(value)
+
+  if (error) {
+    fail(errors, 'userVessels', 'INVALID_FORMAT')
+    return null
+  }
+  return userVessels
+}
+
 function throwIfInvalid(errors) {
   if (errors.length > 0) {
     throw apiError(
@@ -196,14 +219,16 @@ const createFields = [
   'telephone',
   'address',
   'administration',
-  'channel'
+  'channel',
+  'userVessels'
 ]
 const amendFields = [
   'fullName',
   'email',
   'telephone',
   'address',
-  'administration'
+  'administration',
+  'userVessels'
 ]
 
 /** Validates a create payload, reporting every field error (422). */
@@ -235,6 +260,9 @@ export function validateCreateUser(payload) {
       administrations
     ),
     channel: checkEnum(errors, 'channel', payload.channel, channels)
+  }
+  if (payload.userVessels !== undefined) {
+    value.userVessels = checkUserVessels(errors, payload.userVessels)
   }
 
   throwIfInvalid(errors)
@@ -282,6 +310,9 @@ export function validateAmendUser(payload, { assistedDigital }) {
       payload.administration,
       administrations
     )
+  }
+  if ('userVessels' in payload) {
+    value.userVessels = checkUserVessels(errors, payload.userVessels)
   }
 
   throwIfInvalid(errors)

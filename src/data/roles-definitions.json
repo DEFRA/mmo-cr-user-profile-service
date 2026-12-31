@@ -84,7 +84,7 @@
       ]
     },
     {
-      "roleId": "service-manager",
+      "roleId": "MMO-CRS-Service-Management",
       "displayName": "Service Manager",
       "description": "User permitted to read, upload and export reference data",
       "enabled": true,

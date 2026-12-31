@@ -13,8 +13,8 @@ invalid data produces a safe internal error rather than being silently accepted.
 
 ### `src/data/user-role-assignments.json`
 
-Maps a mock Entra object identifier to the vessel-scoped roles assigned to that user, for example
-`BM45--Owner`. An identifier that is not present in the file is treated as an unknown user and always
+Used by `POST /identity/token-claims` only (the roles endpoint reads MongoDB). Maps a mock Entra object
+identifier to the vessel-scoped roles assigned to that user, for example `BM45--Owner`. An identifier that is not present in the file is treated as an unknown user and always
 receives an empty role list — there is no default role.
 
 ### `src/data/roles-definitions.json`
@@ -132,8 +132,10 @@ not validate `type`, `source`, `tenantId`, `@odata.type`, the calling applicatio
 
 ### `GET /users/{entraObjectId}/roles`
 
-Direct inspection of a mock user's assigned roles. `entraObjectId` is an opaque lookup value — it is not
-validated as a real Entra object identifier.
+Returns the roles of the stored user whose `id` equals `entraObjectId`, built from the user's `userVessels`
+(`<id>--<role>`). `entraObjectId` is an opaque lookup value — it is not validated as a real Entra object
+identifier. A user found in MongoDB additionally carries `principalId`, `kind`, `displayName`, `status`,
+`capabilities` and `vesselLinks`.
 
 ```
 GET /users/77964ce1-f9f4-4616-9ef3-30436204747d/roles HTTP/1.1
@@ -148,7 +150,7 @@ GET /users/77964ce1-f9f4-4616-9ef3-30436204747d/roles HTTP/1.1
 }
 ```
 
-An unknown user returns `200 OK` with `"roles": []` — never a default role.
+An unknown user, or a user without `userVessels`, returns `200 OK` with `"roles": []` — never a default role.
 
 ### `GET /roles-definitions/services/{serviceId}`
 
